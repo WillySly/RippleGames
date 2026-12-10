@@ -56,13 +56,16 @@
           </div>
           <span class="count-badge" id="game-count">0</span>
         </summary>
-        <div class="table-wrap content-panel__body">
-          <table>
-            <thead>
-              <tr><th>Game</th><th>Playable URL/route</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
-            </thead>
-            <tbody id="game-list"></tbody>
-          </table>
+        <div class="content-panel__body">
+          <input class="section-search" id="game-search" type="search" placeholder="Search Games" aria-label="Search Games" />
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Game</th><th>Playable URL/route</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
+              </thead>
+              <tbody id="game-list"></tbody>
+            </table>
+          </div>
         </div>
       </details>
 
@@ -74,7 +77,10 @@
           </div>
           <span class="count-badge" id="group-count">0</span>
         </summary>
-        <div class="content-panel__body" id="group-list"></div>
+        <div class="content-panel__body">
+          <input class="section-search" id="group-search" type="search" placeholder="Search Project Groups" aria-label="Search Project Groups" />
+          <div id="group-list"></div>
+        </div>
       </details>
 
       <details class="content-panel" aria-labelledby="projects-heading" open>
@@ -85,13 +91,16 @@
           </div>
           <span class="count-badge" id="project-count">0</span>
         </summary>
-        <div class="table-wrap content-panel__body">
-          <table>
-            <thead>
-              <tr><th>Project</th><th>Project Group</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
-            </thead>
-            <tbody id="project-list"></tbody>
-          </table>
+        <div class="content-panel__body">
+          <input class="section-search" id="project-search" type="search" placeholder="Search Projects" aria-label="Search Projects" />
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Project</th><th>Project Group</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
+              </thead>
+              <tbody id="project-list"></tbody>
+            </table>
+          </div>
         </div>
       </details>
 
@@ -103,13 +112,16 @@
           </div>
           <span class="count-badge" id="news-count">0</span>
         </summary>
-        <div class="table-wrap content-panel__body">
-          <table>
-            <thead>
-              <tr><th>News post</th><th>Date</th><th>Projects</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
-            </thead>
-            <tbody id="news-list"></tbody>
-          </table>
+        <div class="content-panel__body">
+          <input class="section-search" id="news-search" type="search" placeholder="Search News" aria-label="Search News" />
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>News post</th><th>Date</th><th>Projects</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
+              </thead>
+              <tbody id="news-list"></tbody>
+            </table>
+          </div>
         </div>
       </details>
 
@@ -121,7 +133,10 @@
           </div>
           <span class="count-badge" id="tag-count">0</span>
         </summary>
-        <div class="content-panel__body" id="tag-list"></div>
+        <div class="content-panel__body">
+          <input class="section-search" id="tag-search" type="search" placeholder="Search Tags" aria-label="Search Tags" />
+          <div id="tag-list"></div>
+        </div>
       </details>
     </section>
 

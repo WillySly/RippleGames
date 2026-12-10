@@ -36,10 +36,15 @@ const elements = {
   projectCount: document.getElementById('project-count'),
   gameList: document.getElementById('game-list'),
   gameCount: document.getElementById('game-count'),
+  gameSearch: document.getElementById('game-search'),
   newsList: document.getElementById('news-list'),
   newsCount: document.getElementById('news-count'),
+  newsSearch: document.getElementById('news-search'),
   tagList: document.getElementById('tag-list'),
   tagCount: document.getElementById('tag-count'),
+  tagSearch: document.getElementById('tag-search'),
+  groupSearch: document.getElementById('group-search'),
+  projectSearch: document.getElementById('project-search'),
   groupForm: document.getElementById('group-form'),
   groupFormTitle: document.getElementById('group-form-title'),
   groupFormMessage: document.getElementById('group-form-message'),
@@ -171,6 +176,19 @@ function slugify(value) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .replace(/-{2,}/g, '-');
+}
+
+function normalizedAdminSearch(value) {
+  return String(value || '').trim().toLocaleLowerCase();
+}
+
+function matchesAdminSearch(query, ...values) {
+  const needle = normalizedAdminSearch(query);
+  return !needle || values.some((value) => normalizedAdminSearch(value).includes(needle));
+}
+
+function updateFilteredCount(element, visible, total) {
+  element.textContent = visible === total ? String(total) : `${visible}/${total}`;
 }
 
 const ADMIN_LOCALES = ['en', 'ka'];
@@ -641,13 +659,22 @@ async function loadDashboard(successMessage = '') {
 
 function renderGroups() {
   elements.groupList.replaceChildren();
-  elements.groupCount.textContent = String(state.groups.length);
+  const groups = state.groups.filter((group) => matchesAdminSearch(
+    elements.groupSearch.value,
+    group.name,
+    group.short_description,
+  ));
+  updateFilteredCount(elements.groupCount, groups.length, state.groups.length);
   if (!state.groups.length) {
     elements.groupList.append(createEmptyRow('No Project Groups yet. Create one before adding a Project.'));
     return;
   }
+  if (!groups.length) {
+    elements.groupList.append(createEmptyRow('No Project Groups match your search.'));
+    return;
+  }
 
-  state.groups.forEach((group) => {
+  groups.forEach((group) => {
     const row = document.createElement('article');
     row.className = 'group-row';
     const content = document.createElement('div');
@@ -670,12 +697,17 @@ function renderGroups() {
 
 function renderTags() {
   elements.tagList.replaceChildren();
-  elements.tagCount.textContent = String(state.tags.length);
+  const tags = state.tags.filter((tag) => matchesAdminSearch(elements.tagSearch.value, tag.name, tag.slug));
+  updateFilteredCount(elements.tagCount, tags.length, state.tags.length);
   if (!state.tags.length) {
     elements.tagList.append(createEmptyRow('No tags yet. Tags are created when they are assigned to content.'));
     return;
   }
-  state.tags.forEach((tag) => {
+  if (!tags.length) {
+    elements.tagList.append(createEmptyRow('No tags match your search.'));
+    return;
+  }
+  tags.forEach((tag) => {
     const row = document.createElement('article');
     row.className = 'group-row';
     const content = document.createElement('div');
@@ -694,13 +726,24 @@ function renderTags() {
 
 function renderGames() {
   elements.gameList.replaceChildren();
-  elements.gameCount.textContent = String(state.games.length);
+  const games = state.games.filter((game) => matchesAdminSearch(
+    elements.gameSearch.value,
+    game.title,
+    game.slug,
+    game.playable_url,
+    game.is_active ? 'active' : 'inactive',
+  ));
+  updateFilteredCount(elements.gameCount, games.length, state.games.length);
   if (!state.games.length) {
     elements.gameList.append(createEmptyRow('No Games yet.', 4));
     return;
   }
+  if (!games.length) {
+    elements.gameList.append(createEmptyRow('No Games match your search.', 4));
+    return;
+  }
 
-  state.games.forEach((game) => {
+  games.forEach((game) => {
     const row = document.createElement('tr');
     const titleCell = document.createElement('td');
     const title = document.createElement('strong');
@@ -733,13 +776,24 @@ function renderGames() {
 
 function renderProjects() {
   elements.projectList.replaceChildren();
-  elements.projectCount.textContent = String(state.projects.length);
+  const projects = state.projects.filter((project) => matchesAdminSearch(
+    elements.projectSearch.value,
+    project.title,
+    project.slug,
+    project.status,
+    project.project_groups?.name,
+  ));
+  updateFilteredCount(elements.projectCount, projects.length, state.projects.length);
   if (!state.projects.length) {
     elements.projectList.append(createEmptyRow('No Projects yet.', 4));
     return;
   }
+  if (!projects.length) {
+    elements.projectList.append(createEmptyRow('No Projects match your search.', 4));
+    return;
+  }
 
-  state.projects.forEach((project) => {
+  projects.forEach((project) => {
     const row = document.createElement('tr');
     const titleCell = document.createElement('td');
     const title = document.createElement('strong');
@@ -772,13 +826,24 @@ function renderProjects() {
 
 function renderNews() {
   elements.newsList.replaceChildren();
-  elements.newsCount.textContent = String(state.newsPosts.length);
+  const posts = state.newsPosts.filter((post) => matchesAdminSearch(
+    elements.newsSearch.value,
+    post.title,
+    post.slug,
+    post.news_date,
+    post.status,
+  ));
+  updateFilteredCount(elements.newsCount, posts.length, state.newsPosts.length);
   if (!state.newsPosts.length) {
     elements.newsList.append(createEmptyRow('No News posts yet.', 5));
     return;
   }
+  if (!posts.length) {
+    elements.newsList.append(createEmptyRow('No News posts match your search.', 5));
+    return;
+  }
 
-  state.newsPosts.forEach((post) => {
+  posts.forEach((post) => {
     const row = document.createElement('tr');
     const titleCell = document.createElement('td');
     const title = document.createElement('strong');
@@ -2085,6 +2150,13 @@ document.querySelectorAll('[data-language-tabs]').forEach((tabs) => {
     if (button) switchFormLocale(tabs.dataset.languageTabs, button.dataset.formLocale);
   });
 });
+[
+  [elements.gameSearch, renderGames],
+  [elements.groupSearch, renderGroups],
+  [elements.projectSearch, renderProjects],
+  [elements.newsSearch, renderNews],
+  [elements.tagSearch, renderTags],
+].forEach(([input, render]) => input.addEventListener('input', render));
 elements.projectForm.addEventListener('input', scheduleProjectDraftSave);
 elements.newsForm.addEventListener('input', scheduleNewsDraftSave);
 elements.groupDescription.addEventListener('input', () => {
