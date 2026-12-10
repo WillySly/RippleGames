@@ -19,6 +19,18 @@ function translated(key, fallback, replacements = {}) {
   );
 }
 
+function setPageMetadata(title, description = '') {
+  if (title) document.title = title;
+  if (!description) return;
+  let metadata = document.querySelector('meta[name="description"]');
+  if (!metadata) {
+    metadata = document.createElement('meta');
+    metadata.name = 'description';
+    document.head.append(metadata);
+  }
+  metadata.content = description;
+}
+
 function selectedTranslation(rows, fallbackToEnglish = false) {
   const published = (rows || []).filter((translation) => translation?.status === 'published');
   return published.find((translation) => translation.locale === CONTENT_LOCALE)
@@ -129,13 +141,16 @@ function emptyState(title, message) {
   return wrapper;
 }
 
-function renderError(container, message = 'Content could not be loaded. Please try again later.') {
-  container.replaceChildren(emptyState('Unable to load content', message));
+function renderError(container, message = translated('publicContent.loadErrorBody', 'Content could not be loaded. Please try again later.')) {
+  container.replaceChildren(emptyState(
+    translated('publicContent.loadErrorTitle', 'Unable to load content'),
+    message,
+  ));
 }
 
 function formatDate(value) {
   if (!value) return '';
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(CONTENT_LOCALE === 'ka' ? 'ka-GE' : 'en', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -157,7 +172,10 @@ function tagsNode(rows) {
 }
 
 function normalizeSearchValue(value) {
-  return String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return String(value || '')
+    .normalize('NFKC')
+    .toLocaleLowerCase(CONTENT_LOCALE === 'ka' ? 'ka-GE' : 'en')
+    .replace(/[^\p{L}\p{N}]/gu, '');
 }
 
 function richTextNode(html) {
@@ -613,7 +631,10 @@ async function renderProjectDetail(config, cachedData = null) {
   const container = document.getElementById('project-detail');
   const slug = contentSlug('projects');
   if (!slug) {
-    container.replaceChildren(emptyState('Project not found', 'Return to the Projects page to browse published work.'));
+    container.replaceChildren(emptyState(
+      translated('publicContent.projectNotFoundTitle', 'Project not found'),
+      translated('publicContent.projectMissingBody', 'Return to the Projects page to browse published work.'),
+    ));
     return;
   }
   let project = cachedData?.project || null;
@@ -641,8 +662,12 @@ async function renderProjectDetail(config, cachedData = null) {
     }
   }
   if (!project) {
-    container.replaceChildren(emptyState('Project not found', 'This Project does not exist or is not published.'));
-    document.title = 'Project not found – RippleGames';
+    const title = translated('publicContent.projectNotFoundTitle', 'Project not found');
+    container.replaceChildren(emptyState(
+      title,
+      translated('publicContent.projectUnavailableBody', 'This Project does not exist or is not published.'),
+    ));
+    setPageMetadata(`${title} – RippleGames`);
     return null;
   }
 
@@ -655,7 +680,7 @@ async function renderProjectDetail(config, cachedData = null) {
       .filter((game) => game?.is_active)
       .map((game) => ({ ...game, coverUrl: publicImageUrl(config, GAME_BUCKET, game.cover_image_path) }));
   }
-  document.title = `${project.title} – RippleGames`;
+  setPageMetadata(`${project.title} – RippleGames`, project.short_summary);
   container.replaceChildren(detailHeader(
     project.project_groups?.name || translated('publicContent.project', 'Project'),
     project.title,
@@ -692,7 +717,10 @@ async function renderNewsDetail(config, cachedData = null) {
   const container = document.getElementById('news-detail');
   const slug = contentSlug('news');
   if (!slug) {
-    container.replaceChildren(emptyState('News post not found', 'Return to the News page to browse published posts.'));
+    container.replaceChildren(emptyState(
+      translated('publicContent.newsNotFoundTitle', 'News post not found'),
+      translated('publicContent.newsMissingBody', 'Return to the News page to browse published posts.'),
+    ));
     return;
   }
   let post = cachedData?.post || null;
@@ -721,8 +749,12 @@ async function renderNewsDetail(config, cachedData = null) {
     }
   }
   if (!post) {
-    container.replaceChildren(emptyState('News post not found', 'This News post does not exist or is not published.'));
-    document.title = 'News post not found – RippleGames';
+    const title = translated('publicContent.newsNotFoundTitle', 'News post not found');
+    container.replaceChildren(emptyState(
+      title,
+      translated('publicContent.newsUnavailableBody', 'This News post does not exist or is not published.'),
+    ));
+    setPageMetadata(`${title} – RippleGames`);
     return null;
   }
 
@@ -735,7 +767,7 @@ async function renderNewsDetail(config, cachedData = null) {
       .filter((game) => game?.is_active)
       .map((game) => ({ ...game, coverUrl: publicImageUrl(config, GAME_BUCKET, game.cover_image_path) }));
   }
-  document.title = `${post.title} – RippleGames`;
+  setPageMetadata(`${post.title} – RippleGames`, post.short_summary);
   container.replaceChildren(detailHeader(formatDate(post.news_date), post.title, post.short_summary));
   const tags = tagsNode(post.news_tags);
   if (tags) container.append(tags);
@@ -785,7 +817,10 @@ async function renderSearch(config, cachedData = null) {
   const display = document.getElementById('searchQueryDisplay');
   const query = new URLSearchParams(window.location.search).get('q')?.trim() || '';
   const needle = normalizeSearchValue(query);
-  display.textContent = query ? `#${query.toLowerCase().replace(/ /g, '')}` : '#';
+  display.textContent = query ? `#${query.toLocaleLowerCase(CONTENT_LOCALE === 'ka' ? 'ka-GE' : 'en').replace(/\s/g, '')}` : '#';
+  if (query) {
+    setPageMetadata(translated('meta.searchResultTitle', 'Search: {query} – RippleGames', { query }));
+  }
 
   let projects = cachedData?.projects || [];
   let posts = cachedData?.posts || [];
@@ -830,7 +865,7 @@ async function renderSearch(config, cachedData = null) {
     image: game.image,
     link: safePlayableUrl(game.playable_url),
     tags: (game.game_tags || []).map((row) => row.tags?.name).filter(Boolean),
-    resultType: 'GAME',
+    resultType: translated('searchPage.gameType', 'GAME'),
   }));
   const projectResults = projects.map((project) => ({
     title: project.title,
@@ -838,7 +873,7 @@ async function renderSearch(config, cachedData = null) {
     image: project.image,
     link: localizedPath(`/projects/${encodeURIComponent(project.slug)}`),
     tags: (project.project_tags || []).map((row) => row.tags?.name).filter(Boolean),
-    resultType: 'PROJECT',
+    resultType: translated('searchPage.projectType', 'PROJECT'),
   }));
   const newsResults = posts.map((post) => ({
     title: post.title,
@@ -846,10 +881,15 @@ async function renderSearch(config, cachedData = null) {
     image: post.image,
     link: localizedPath(`/news/${encodeURIComponent(post.slug)}`),
     tags: (post.news_tags || []).map((row) => row.tags?.name).filter(Boolean),
-    resultType: 'NEWS',
+    resultType: translated('searchPage.newsType', 'NEWS'),
   }));
   const allResults = [...gameResults, ...projectResults, ...newsResults];
-  const matches = needle === 'game'
+  const gameTypeTerms = new Set([
+    'game',
+    'games',
+    ...translated('searchPage.gameTerms', 'game,games').split(','),
+  ].map(normalizeSearchValue).filter(Boolean));
+  const matches = gameTypeTerms.has(needle)
     ? gameResults
     : allResults.filter((item) =>
       item.tags.some((tag) => normalizeSearchValue(tag).includes(needle))

@@ -168,6 +168,32 @@
     });
   }
 
+  function applyMetadata() {
+    const route = routeFromUrl(new URL(window.location.href));
+    if (!route) return;
+    const metadataKeys = {
+      home: ['meta.homeTitle', 'meta.homeDescription'],
+      games: ['meta.gamesTitle', 'meta.gamesDescription'],
+      projects: ['meta.projectsTitle', 'meta.projectsDescription'],
+      news: ['meta.newsTitle', 'meta.newsDescription'],
+      search: ['meta.searchTitle', 'meta.searchDescription'],
+      'what-we-do': ['meta.whatWeDoTitle', 'meta.whatWeDoDescription'],
+      project: ['meta.projectTitle', 'meta.projectDescription'],
+      'news-post': ['meta.newsPostTitle', 'meta.newsPostDescription'],
+      chompo: ['meta.chompoTitle', 'meta.gamesDescription'],
+    };
+    const keys = metadataKeys[route.name];
+    if (!keys) return;
+    document.title = window.RippleI18n.t(keys[0], document.title);
+    let description = document.querySelector('meta[name="description"]');
+    if (!description) {
+      description = document.createElement('meta');
+      description.name = 'description';
+      document.head.append(description);
+    }
+    description.content = window.RippleI18n.t(keys[1], description.content || '');
+  }
+
   function addLanguageSwitcher() {
     const actions = document.querySelector('.navbar-actions');
     if (!actions || actions.querySelector('.lang-switcher')) return;
@@ -196,6 +222,7 @@
     document.documentElement.dir = 'ltr';
     addAlternateLinks();
     applyTranslations();
+    applyMetadata();
     localizeDocumentLinks();
     addLanguageSwitcher();
   }
