@@ -1,7 +1,7 @@
 const PROJECT_BUCKET = 'project-images';
 const NEWS_BUCKET = 'news-images';
 const GAME_BUCKET = 'game-images';
-const CACHE_PREFIX = 'ripplegames-public-content-v3:';
+const CACHE_PREFIX = 'ripplegames-public-content-v5:';
 const CONFIG_CACHE_KEY = 'ripplegames-public-content-v2:config';
 const CONTENT_CACHE_MAX_AGE = 30 * 60 * 1000;
 const CONFIG_CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
@@ -19,9 +19,11 @@ function translated(key, fallback, replacements = {}) {
   );
 }
 
-function selectedTranslation(rows) {
-  return (rows || []).find((translation) =>
-    translation?.locale === CONTENT_LOCALE && translation.status === 'published') || null;
+function selectedTranslation(rows, fallbackToEnglish = false) {
+  const published = (rows || []).filter((translation) => translation?.status === 'published');
+  return published.find((translation) => translation.locale === CONTENT_LOCALE)
+    || (fallbackToEnglish ? published.find((translation) => translation.locale === 'en') : null)
+    || null;
 }
 
 function localizedTags(rows = []) {
@@ -35,7 +37,7 @@ function localizedTags(rows = []) {
 
 function localizedGroup(group) {
   if (!group) return null;
-  const translation = selectedTranslation(group.project_group_translations);
+  const translation = selectedTranslation(group.project_group_translations, true);
   if (!translation) return null;
   const { project_group_translations: unusedTranslations, ...baseGroup } = group;
   return {
@@ -73,7 +75,7 @@ function localizedNews(post) {
 
 function localizedProject(project) {
   if (!project) return null;
-  const translation = selectedTranslation(project.project_translations);
+  const translation = selectedTranslation(project.project_translations, true);
   if (!translation) return null;
   const { project_translations: unusedTranslations, ...baseProject } = project;
   return {
@@ -303,10 +305,9 @@ async function renderProjects(config, cachedData = null) {
     projects = await queryTable(config, 'projects', {
       select: 'id,slug,cover_image_path,project_group_id,status,project_translations!inner(title,short_summary,locale,status),project_groups(id,project_group_translations(name,short_description,locale,status))',
       status: 'eq.published',
-      'project_translations.locale': `eq.${CONTENT_LOCALE}`,
       'project_translations.status': 'eq.published',
     });
-    projects = projects.map(localizedProject).filter((project) => project?.project_groups);
+    projects = projects.map(localizedProject).filter(Boolean);
     groups = [...new Map(projects
       .map((project) => project.project_groups)
       .filter(Boolean)
@@ -326,9 +327,7 @@ async function renderProjects(config, cachedData = null) {
     return { locale: CONTENT_LOCALE, groups, projects };
   }
 
-  groups.forEach((group) => {
-    const groupProjects = projects.filter((project) => project.project_group_id === group.id);
-    if (!groupProjects.length) return;
+  const appendGroup = (group, groupProjects) => {
     const section = element('section', 'content-section');
     const groupNode = element('div', 'project-group');
     groupNode.append(element('h2', 'content-section__heading', group.name));
@@ -340,7 +339,17 @@ async function renderProjects(config, cachedData = null) {
     groupNode.append(grid);
     section.append(groupNode);
     container.append(section);
+  };
+
+  groups.forEach((group) => {
+    const groupProjects = projects.filter((project) => project.project_group_id === group.id);
+    if (groupProjects.length) appendGroup(group, groupProjects);
   });
+
+  const projectsWithoutTranslatedGroup = projects.filter((project) => !project.project_groups);
+  if (projectsWithoutTranslatedGroup.length) {
+    appendGroup({ name: translated('common.projects', 'Projects'), short_description: '' }, projectsWithoutTranslatedGroup);
+  }
   return { locale: CONTENT_LOCALE, groups, projects };
 }
 
@@ -616,7 +625,6 @@ async function renderProjectDetail(config, cachedData = null) {
       select: 'id,slug,cover_image_path,status,project_translations!inner(title,short_summary,overview_html,challenge_html,what_we_did_html,locale,status),project_groups(project_group_translations(name,short_description,locale,status)),project_tags(tags(tag_translations(name,locale,status))),project_gallery_images(storage_path,sort_order),news_projects(news_posts(slug,news_date,status,news_post_translations(title,locale,status))),project_games(games(slug,cover_image_path,playable_url,is_active,game_translations(title,locale,status)))',
       slug: `eq.${slug}`,
       status: 'eq.published',
-      'project_translations.locale': `eq.${CONTENT_LOCALE}`,
       'project_translations.status': 'eq.published',
       limit: '1',
     });
@@ -787,7 +795,6 @@ async function renderSearch(config, cachedData = null) {
       queryTable(config, 'projects', {
         select: 'id,slug,cover_image_path,status,project_translations!inner(title,short_summary,locale,status),project_tags(tags(tag_translations(name,locale,status)))',
         status: 'eq.published',
-        'project_translations.locale': `eq.${CONTENT_LOCALE}`,
         'project_translations.status': 'eq.published',
       }),
       queryTable(config, 'news_posts', {
