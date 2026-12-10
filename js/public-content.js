@@ -1,10 +1,11 @@
 const PROJECT_BUCKET = 'project-images';
 const NEWS_BUCKET = 'news-images';
 const GAME_BUCKET = 'game-images';
-const CACHE_PREFIX = 'ripplegames-public-content-v2:';
-const CONFIG_CACHE_KEY = `${CACHE_PREFIX}config`;
+const CACHE_PREFIX = 'ripplegames-public-content-v3:';
+const CONFIG_CACHE_KEY = 'ripplegames-public-content-v2:config';
 const CONTENT_CACHE_MAX_AGE = 30 * 60 * 1000;
 const CONFIG_CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
+const CONTENT_LOCALE = window.RippleI18n?.locale || 'en';
 
 function localizedPath(path) {
   return window.RippleI18n?.localizePath(path) || path;
@@ -16,6 +17,75 @@ function translated(key, fallback, replacements = {}) {
     (text, [name, replacement]) => text.replaceAll(`{${name}}`, String(replacement)),
     value,
   );
+}
+
+function selectedTranslation(rows) {
+  return (rows || []).find((translation) =>
+    translation?.locale === CONTENT_LOCALE && translation.status === 'published') || null;
+}
+
+function localizedTags(rows = []) {
+  return rows.map((row) => {
+    const translation = selectedTranslation(row.tags?.tag_translations);
+    if (!translation) return null;
+    const { tag_translations: unusedTranslations, ...tag } = row.tags;
+    return { ...row, tags: { ...tag, name: translation.name } };
+  }).filter(Boolean);
+}
+
+function localizedGroup(group) {
+  if (!group) return null;
+  const translation = selectedTranslation(group.project_group_translations);
+  if (!translation) return null;
+  const { project_group_translations: unusedTranslations, ...baseGroup } = group;
+  return {
+    ...baseGroup,
+    name: translation.name,
+    short_description: translation.short_description,
+  };
+}
+
+function localizedGame(game) {
+  if (!game) return null;
+  const translation = selectedTranslation(game.game_translations);
+  if (!translation) return null;
+  const { game_translations: unusedTranslations, ...baseGame } = game;
+  return {
+    ...baseGame,
+    title: translation.title,
+    game_tags: localizedTags(game.game_tags),
+  };
+}
+
+function localizedNews(post) {
+  if (!post) return null;
+  const translation = selectedTranslation(post.news_post_translations);
+  if (!translation) return null;
+  const { news_post_translations: unusedTranslations, ...basePost } = post;
+  return {
+    ...basePost,
+    title: translation.title,
+    short_summary: translation.short_summary,
+    body_html: translation.body_html,
+    news_tags: localizedTags(post.news_tags),
+  };
+}
+
+function localizedProject(project) {
+  if (!project) return null;
+  const translation = selectedTranslation(project.project_translations);
+  if (!translation) return null;
+  const { project_translations: unusedTranslations, ...baseProject } = project;
+  return {
+    ...baseProject,
+    title: translation.title,
+    short_summary: translation.short_summary,
+    overview_html: translation.overview_html,
+    challenge_html: translation.challenge_html,
+    what_we_did_html: translation.what_we_did_html,
+    project_groups: localizedGroup(project.project_groups),
+    project_tags: localizedTags(project.project_tags),
+  };
 }
 
 function readCache(key, maxAge) {
@@ -203,12 +273,14 @@ async function renderHomepageNews(config, cachedData = null) {
   let posts = (cachedData?.posts || []).slice(0, 4);
   if (!cachedData) {
     posts = await queryTable(config, 'news_posts', {
-      select: 'id,title,slug,news_date,short_summary,cover_image_path,status',
+      select: 'id,slug,news_date,cover_image_path,status,news_post_translations!inner(title,short_summary,locale,status)',
       status: 'eq.published',
+      'news_post_translations.locale': `eq.${CONTENT_LOCALE}`,
+      'news_post_translations.status': 'eq.published',
       order: 'news_date.desc',
       limit: '4',
     });
-    posts = posts.map((post) => ({
+    posts = posts.map(localizedNews).filter(Boolean).map((post) => ({
       ...post,
       coverUrl: publicImageUrl(config, NEWS_BUCKET, post.cover_image_path),
     }));
@@ -220,7 +292,7 @@ async function renderHomepageNews(config, cachedData = null) {
     grid.append(...posts.map(homepageNewsCard));
     container.append(grid);
   }
-  return { posts };
+  return { locale: CONTENT_LOCALE, posts };
 }
 
 async function renderProjects(config, cachedData = null) {
@@ -229,10 +301,12 @@ async function renderProjects(config, cachedData = null) {
   let projects = cachedData?.projects || [];
   if (!cachedData) {
     projects = await queryTable(config, 'projects', {
-      select: 'id,title,slug,short_summary,cover_image_path,project_group_id,status,project_groups(id,name,short_description)',
+      select: 'id,slug,cover_image_path,project_group_id,status,project_translations!inner(title,short_summary,locale,status),project_groups(id,project_group_translations(name,short_description,locale,status))',
       status: 'eq.published',
-      order: 'title.asc',
+      'project_translations.locale': `eq.${CONTENT_LOCALE}`,
+      'project_translations.status': 'eq.published',
     });
+    projects = projects.map(localizedProject).filter((project) => project?.project_groups);
     groups = [...new Map(projects
       .map((project) => project.project_groups)
       .filter(Boolean)
@@ -241,7 +315,7 @@ async function renderProjects(config, cachedData = null) {
     projects = projects.map((project) => ({
       ...project,
       coverUrl: publicImageUrl(config, PROJECT_BUCKET, project.cover_image_path),
-    }));
+    })).sort((a, b) => a.title.localeCompare(b.title));
   }
   container.replaceChildren();
   if (!projects.length) {
@@ -249,7 +323,7 @@ async function renderProjects(config, cachedData = null) {
       translated('publicContent.noProjectsTitle', 'No published projects yet'),
       translated('publicContent.noProjectsBody', 'Published Projects will appear here.'),
     ));
-    return { groups, projects };
+    return { locale: CONTENT_LOCALE, groups, projects };
   }
 
   groups.forEach((group) => {
@@ -267,7 +341,7 @@ async function renderProjects(config, cachedData = null) {
     section.append(groupNode);
     container.append(section);
   });
-  return { groups, projects };
+  return { locale: CONTENT_LOCALE, groups, projects };
 }
 
 async function renderNewsListing(config, cachedData = null) {
@@ -275,11 +349,13 @@ async function renderNewsListing(config, cachedData = null) {
   let posts = cachedData?.posts || [];
   if (!cachedData) {
     posts = await queryTable(config, 'news_posts', {
-      select: 'id,title,slug,news_date,short_summary,cover_image_path,status',
+      select: 'id,slug,news_date,cover_image_path,status,news_post_translations!inner(title,short_summary,locale,status)',
       status: 'eq.published',
+      'news_post_translations.locale': `eq.${CONTENT_LOCALE}`,
+      'news_post_translations.status': 'eq.published',
       order: 'news_date.desc',
     });
-    posts = posts.map((post) => ({
+    posts = posts.map(localizedNews).filter(Boolean).map((post) => ({
       ...post,
       coverUrl: publicImageUrl(config, NEWS_BUCKET, post.cover_image_path),
     }));
@@ -290,7 +366,7 @@ async function renderNewsListing(config, cachedData = null) {
       translated('publicContent.noNewsTitle', 'No published news yet'),
       translated('publicContent.noNewsBody', 'Published News posts will appear here.'),
     ));
-    return { posts };
+    return { locale: CONTENT_LOCALE, posts };
   }
   const section = element('section', 'content-section');
   const grid = element('div', 'content-grid');
@@ -299,7 +375,7 @@ async function renderNewsListing(config, cachedData = null) {
   });
   section.append(grid);
   container.append(section);
-  return { posts };
+  return { locale: CONTENT_LOCALE, posts };
 }
 
 function contentSlug(collection) {
@@ -395,14 +471,15 @@ async function renderGames(config, cachedData = null) {
   let games = cachedData?.games || [];
   if (!cachedData) {
     games = await queryTable(config, 'games', {
-      select: 'id,title,slug,cover_image_path,playable_url,is_active,game_tags(tags(name))',
+      select: 'id,slug,cover_image_path,playable_url,is_active,game_translations!inner(title,locale,status),game_tags(tags(tag_translations(name,locale,status)))',
       is_active: 'eq.true',
-      order: 'title.asc',
+      'game_translations.locale': `eq.${CONTENT_LOCALE}`,
+      'game_translations.status': 'eq.published',
     });
-    games = games.map((game) => ({
+    games = games.map(localizedGame).filter(Boolean).map((game) => ({
       ...game,
       coverUrl: publicImageUrl(config, GAME_BUCKET, game.cover_image_path),
-    }));
+    })).sort((a, b) => a.title.localeCompare(b.title));
   }
 
   const playableGames = games.filter((game) => game?.title && safePlayableUrl(game.playable_url));
@@ -412,7 +489,7 @@ async function renderGames(config, cachedData = null) {
       translated('publicContent.noGamesTitle', 'No active games yet'),
       translated('publicContent.noGamesBody', 'Published games will appear here.'),
     ));
-    return { games };
+    return { locale: CONTENT_LOCALE, games };
   }
 
   const section = element('section', 'content-section games-page__listing');
@@ -422,7 +499,7 @@ async function renderGames(config, cachedData = null) {
   });
   section.append(grid);
   container.append(section);
-  return { games };
+  return { locale: CONTENT_LOCALE, games };
 }
 
 function galleryCarousel(urls, contentTitle) {
@@ -536,12 +613,24 @@ async function renderProjectDetail(config, cachedData = null) {
   let linkedGames = cachedData?.linkedGames || [];
   if (!cachedData) {
     const rows = await queryTable(config, 'projects', {
-      select: 'id,title,slug,short_summary,cover_image_path,overview_html,challenge_html,what_we_did_html,status,project_groups(name),project_tags(tags(name)),project_gallery_images(storage_path,sort_order),news_projects(news_posts(title,slug,news_date)),project_games(games(title,slug,cover_image_path,playable_url,is_active))',
+      select: 'id,slug,cover_image_path,status,project_translations!inner(title,short_summary,overview_html,challenge_html,what_we_did_html,locale,status),project_groups(project_group_translations(name,short_description,locale,status)),project_tags(tags(tag_translations(name,locale,status))),project_gallery_images(storage_path,sort_order),news_projects(news_posts(slug,news_date,status,news_post_translations(title,locale,status))),project_games(games(slug,cover_image_path,playable_url,is_active,game_translations(title,locale,status)))',
       slug: `eq.${slug}`,
       status: 'eq.published',
+      'project_translations.locale': `eq.${CONTENT_LOCALE}`,
+      'project_translations.status': 'eq.published',
       limit: '1',
     });
-    project = rows[0] || null;
+    project = localizedProject(rows[0]);
+    if (project) {
+      project.news_projects = (project.news_projects || []).map((row) => ({
+        ...row,
+        news_posts: localizedNews(row.news_posts),
+      })).filter((row) => row.news_posts);
+      project.project_games = (project.project_games || []).map((row) => ({
+        ...row,
+        games: localizedGame(row.games),
+      })).filter((row) => row.games);
+    }
   }
   if (!project) {
     container.replaceChildren(emptyState('Project not found', 'This Project does not exist or is not published.'));
@@ -588,7 +677,7 @@ async function renderProjectDetail(config, cachedData = null) {
   const relatedNews = (project.news_projects || []).map((row) => row.news_posts).filter(Boolean);
   const related = relatedLinks(translated('publicContent.relatedNews', 'Related News'), relatedNews, 'news');
   if (related) container.append(related);
-  return { project, coverUrl, galleryUrls, linkedGames };
+  return { locale: CONTENT_LOCALE, project, coverUrl, galleryUrls, linkedGames };
 }
 
 async function renderNewsDetail(config, cachedData = null) {
@@ -604,12 +693,24 @@ async function renderNewsDetail(config, cachedData = null) {
   let linkedGames = cachedData?.linkedGames || [];
   if (!cachedData) {
     const rows = await queryTable(config, 'news_posts', {
-      select: 'id,title,slug,news_date,short_summary,cover_image_path,body_html,status,news_tags(tags(name)),news_projects(projects(title,slug)),news_gallery_images(storage_path,sort_order),news_games(games(title,slug,cover_image_path,playable_url,is_active))',
+      select: 'id,slug,news_date,cover_image_path,status,news_post_translations!inner(title,short_summary,body_html,locale,status),news_tags(tags(tag_translations(name,locale,status))),news_projects(projects(slug,status,project_translations(title,locale,status))),news_gallery_images(storage_path,sort_order),news_games(games(slug,cover_image_path,playable_url,is_active,game_translations(title,locale,status)))',
       slug: `eq.${slug}`,
       status: 'eq.published',
+      'news_post_translations.locale': `eq.${CONTENT_LOCALE}`,
+      'news_post_translations.status': 'eq.published',
       limit: '1',
     });
-    post = rows[0] || null;
+    post = localizedNews(rows[0]);
+    if (post) {
+      post.news_projects = (post.news_projects || []).map((row) => ({
+        ...row,
+        projects: localizedProject(row.projects),
+      })).filter((row) => row.projects);
+      post.news_games = (post.news_games || []).map((row) => ({
+        ...row,
+        games: localizedGame(row.games),
+      })).filter((row) => row.games);
+    }
   }
   if (!post) {
     container.replaceChildren(emptyState('News post not found', 'This News post does not exist or is not published.'));
@@ -650,7 +751,7 @@ async function renderNewsDetail(config, cachedData = null) {
   const projects = (post.news_projects || []).map((row) => row.projects).filter(Boolean);
   const related = relatedLinks(translated('publicContent.relatedProjects', 'Related Projects'), projects, 'projects');
   if (related) container.append(related);
-  return { post, coverUrl, galleryUrls, linkedGames };
+  return { locale: CONTENT_LOCALE, post, coverUrl, galleryUrls, linkedGames };
 }
 
 function searchResultCard(item) {
@@ -684,33 +785,37 @@ async function renderSearch(config, cachedData = null) {
   if (!cachedData) {
     [projects, posts, games] = await Promise.all([
       queryTable(config, 'projects', {
-        select: 'id,title,slug,short_summary,cover_image_path,status,project_tags(tags(name))',
+        select: 'id,slug,cover_image_path,status,project_translations!inner(title,short_summary,locale,status),project_tags(tags(tag_translations(name,locale,status)))',
         status: 'eq.published',
-        order: 'title.asc',
+        'project_translations.locale': `eq.${CONTENT_LOCALE}`,
+        'project_translations.status': 'eq.published',
       }),
       queryTable(config, 'news_posts', {
-        select: 'id,title,slug,short_summary,cover_image_path,status,news_tags(tags(name))',
+        select: 'id,slug,news_date,cover_image_path,status,news_post_translations!inner(title,short_summary,locale,status),news_tags(tags(tag_translations(name,locale,status)))',
         status: 'eq.published',
+        'news_post_translations.locale': `eq.${CONTENT_LOCALE}`,
+        'news_post_translations.status': 'eq.published',
         order: 'news_date.desc',
       }),
       queryTable(config, 'games', {
-        select: 'id,title,slug,cover_image_path,playable_url,is_active,game_tags(tags(name))',
+        select: 'id,slug,cover_image_path,playable_url,is_active,game_translations!inner(title,locale,status),game_tags(tags(tag_translations(name,locale,status)))',
         is_active: 'eq.true',
-        order: 'title.asc',
+        'game_translations.locale': `eq.${CONTENT_LOCALE}`,
+        'game_translations.status': 'eq.published',
       }),
     ]);
-    projects = projects.map((project) => ({
+    projects = projects.map(localizedProject).filter(Boolean).map((project) => ({
       ...project,
       image: publicImageUrl(config, PROJECT_BUCKET, project.cover_image_path),
-    }));
-    posts = posts.map((post) => ({
+    })).sort((a, b) => a.title.localeCompare(b.title));
+    posts = posts.map(localizedNews).filter(Boolean).map((post) => ({
       ...post,
       image: publicImageUrl(config, NEWS_BUCKET, post.cover_image_path),
     }));
-    games = games.map((game) => ({
+    games = games.map(localizedGame).filter(Boolean).map((game) => ({
       ...game,
       image: publicImageUrl(config, GAME_BUCKET, game.cover_image_path),
-    }));
+    })).sort((a, b) => a.title.localeCompare(b.title));
   }
 
   const gameResults = games.map((game) => ({
@@ -746,17 +851,18 @@ async function renderSearch(config, cachedData = null) {
 
   grid.replaceChildren(...matches.map(searchResultCard));
   noResults.style.display = matches.length ? 'none' : '';
-  return { projects, posts, games };
+  return { locale: CONTENT_LOCALE, projects, posts, games };
 }
 
 function pageCacheKey(page) {
-  if (page === 'project-detail') return `${CACHE_PREFIX}project:${contentSlug('projects')}`;
-  if (page === 'news-detail') return `${CACHE_PREFIX}news-post:${contentSlug('news')}`;
-  return `${CACHE_PREFIX}${page}`;
+  if (page === 'project-detail') return `${CACHE_PREFIX}${CONTENT_LOCALE}:project:${contentSlug('projects')}`;
+  if (page === 'news-detail') return `${CACHE_PREFIX}${CONTENT_LOCALE}:news-post:${contentSlug('news')}`;
+  return `${CACHE_PREFIX}${CONTENT_LOCALE}:${page}`;
 }
 
 function validCachedData(page, data) {
   if (!data || typeof data !== 'object') return false;
+  if (data.locale !== CONTENT_LOCALE) return false;
   if (page === 'projects') {
     return Array.isArray(data.groups)
       && Array.isArray(data.projects)
@@ -809,7 +915,7 @@ async function initialize() {
   const hasCache = validCachedData(page, cachedData);
 
   if (hasCache) await renderPage(page, null, cachedData);
-  else if (page === 'search') await renderSearch(null, { projects: [], posts: [], games: [] });
+  else if (page === 'search') await renderSearch(null, { locale: CONTENT_LOCALE, projects: [], posts: [], games: [] });
 
   try {
     const config = await loadConfig();
