@@ -12,6 +12,76 @@
   status = 200
 
 [[redirects]]
+  from = "/ka/css/:splat"
+  to = "/css/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/ka/js/:splat"
+  to = "/js/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/ka/img/:splat"
+  to = "/img/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/ka/fonts/:splat"
+  to = "/fonts/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/ka/projects/:slug"
+  to = "/project.html?slug=:slug"
+  status = 200
+
+[[redirects]]
+  from = "/ka/news/:slug"
+  to = "/news-post.html?slug=:slug"
+  status = 200
+
+[[redirects]]
+  from = "/ka/projects"
+  to = "/projects.html"
+  status = 200
+
+[[redirects]]
+  from = "/ka/news"
+  to = "/news.html"
+  status = 200
+
+[[redirects]]
+  from = "/ka/games"
+  to = "/games.html"
+  status = 200
+
+[[redirects]]
+  from = "/ka/what-we-do"
+  to = "/what-we-do.html"
+  status = 200
+
+[[redirects]]
+  from = "/ka/search"
+  to = "/search.html"
+  status = 200
+
+[[redirects]]
+  from = "/ka/game-chompo-calypse"
+  to = "/game-chompo-calypse.html"
+  status = 200
+
+[[redirects]]
+  from = "/ka"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/ka/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
   from = "/projects/:slug"
   to = "/project.html?slug=:slug"
   status = 200

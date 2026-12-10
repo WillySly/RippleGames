@@ -131,10 +131,12 @@ body {
 .lang-switcher {
     display: flex;
     align-items: center;
+    gap: 2px;
     font-size: 0.85rem;
     font-weight: bold;
     padding-left: 10px;
     border-left: 1px solid #3d4a66; /* Separator line */
+    white-space: nowrap;
 }
 
 .lang-option {
@@ -145,10 +147,18 @@ body {
 
 .lang-option.active {
     color: white;
+    text-decoration: underline;
+    text-decoration-color: #f9cc61;
+    text-underline-offset: 4px;
 }
 
 .lang-option.inactive {
     color: #9ca3af;
+}
+
+.lang-option:hover,
+.lang-option:focus-visible {
+    color: white;
 }
 
 .lang-divider {
@@ -256,6 +266,7 @@ body {
         padding: 15px 0 10px 0;
         justify-content: center;
         width: 100%;
+        flex-wrap: wrap;
     }
 
     /* Shrink the search box on mobile */

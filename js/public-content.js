@@ -6,6 +6,10 @@ const CONFIG_CACHE_KEY = `${CACHE_PREFIX}config`;
 const CONTENT_CACHE_MAX_AGE = 30 * 60 * 1000;
 const CONFIG_CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
 
+function localizedPath(path) {
+  return window.RippleI18n?.localizePath(path) || path;
+}
+
 function readCache(key, maxAge) {
   try {
     const cached = JSON.parse(window.localStorage.getItem(key));
@@ -65,7 +69,7 @@ function tagsNode(rows) {
   const wrapper = element('div', 'card-tags content-tags');
   names.forEach((name) => {
     const link = element('a');
-    link.href = `/search.html?q=${encodeURIComponent(name)}`;
+    link.href = localizedPath(`/search.html?q=${encodeURIComponent(name)}`);
     link.append(element('span', 'tag', `#${name}`));
     wrapper.append(link);
   });
@@ -99,7 +103,7 @@ function richTextNode(html) {
       try {
         const url = new URL(href, window.location.origin);
         if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) throw new Error('Invalid link');
-        node.setAttribute('href', href);
+        node.setAttribute('href', localizedPath(href));
         node.setAttribute('rel', 'noopener noreferrer');
       } catch {
         node.replaceWith(...node.childNodes);
@@ -146,7 +150,7 @@ function publicImageUrl(config, bucket, path) {
 
 function listingCard(item, type, href, imageUrl = '', modifiers = '') {
   const card = element('a', `image-card listing-card ${modifiers}`.trim());
-  card.href = href;
+  card.href = localizedPath(href);
   if (imageUrl) card.style.backgroundImage = `url("${imageUrl.replaceAll('"', '%22')}")`;
   const body = element('div', 'image-card__content listing-card__body');
   if (type) body.append(element('span', 'listing-card__type', type));
@@ -160,7 +164,7 @@ function listingCard(item, type, href, imageUrl = '', modifiers = '') {
 
 function homepageNewsCard(post) {
   const card = element('a', 'homepage-news-card');
-  card.href = `/news/${encodeURIComponent(post.slug)}`;
+  card.href = localizedPath(`/news/${encodeURIComponent(post.slug)}`);
 
   const media = element('div', 'homepage-news-card__media');
   if (post.coverUrl) {
@@ -287,7 +291,8 @@ async function renderNewsListing(config, cachedData = null) {
 function contentSlug(collection) {
   const querySlug = new URLSearchParams(window.location.search).get('slug');
   if (querySlug) return querySlug;
-  const parts = window.location.pathname.split('/').filter(Boolean);
+  const pathname = window.RippleI18n?.stripLocaleFromPath(window.location.pathname) || window.location.pathname;
+  const parts = pathname.split('/').filter(Boolean);
   if (parts[0] === collection && parts[1]) return decodeURIComponent(parts.slice(1).join('/'));
   return '';
 }
@@ -313,7 +318,7 @@ function relatedLinks(title, items, collection) {
   const list = element('ul', 'content-related');
   items.forEach((item) => {
     const link = element('a', '', item.title);
-    link.href = `/${collection}/${encodeURIComponent(item.slug)}`;
+    link.href = localizedPath(`/${collection}/${encodeURIComponent(item.slug)}`);
     const row = document.createElement('li');
     row.append(link);
     list.append(row);
@@ -680,7 +685,7 @@ async function renderSearch(config, cachedData = null) {
     title: project.title,
     summary: project.short_summary,
     image: project.image,
-    link: `/projects/${encodeURIComponent(project.slug)}`,
+    link: localizedPath(`/projects/${encodeURIComponent(project.slug)}`),
     tags: (project.project_tags || []).map((row) => row.tags?.name).filter(Boolean),
     resultType: 'PROJECT',
   }));
@@ -688,7 +693,7 @@ async function renderSearch(config, cachedData = null) {
     title: post.title,
     summary: post.short_summary,
     image: post.image,
-    link: `/news/${encodeURIComponent(post.slug)}`,
+    link: localizedPath(`/news/${encodeURIComponent(post.slug)}`),
     tags: (post.news_tags || []).map((row) => row.tags?.name).filter(Boolean),
     resultType: 'NEWS',
   }));
