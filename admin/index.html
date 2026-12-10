@@ -48,15 +48,15 @@
         <button id="new-game-button" type="button">+ New Game</button>
       </div>
 
-      <section class="content-panel" aria-labelledby="games-heading">
-        <div class="section-heading">
+      <details class="content-panel" aria-labelledby="games-heading" open>
+        <summary class="section-heading">
           <div>
             <h2 id="games-heading">Games</h2>
             <p>Playable game destinations and their metadata.</p>
           </div>
           <span class="count-badge" id="game-count">0</span>
-        </div>
-        <div class="table-wrap">
+        </summary>
+        <div class="table-wrap content-panel__body">
           <table>
             <thead>
               <tr><th>Game</th><th>Playable URL/route</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
@@ -64,39 +64,28 @@
             <tbody id="game-list"></tbody>
           </table>
         </div>
-      </section>
+      </details>
 
-      <section class="content-panel" aria-labelledby="groups-heading">
-        <div class="section-heading">
+      <details class="content-panel" aria-labelledby="groups-heading" open>
+        <summary class="section-heading">
           <div>
             <h2 id="groups-heading">Project Groups</h2>
             <p>Umbrella engagements that contain individual projects.</p>
           </div>
           <span class="count-badge" id="group-count">0</span>
-        </div>
-        <div id="group-list"></div>
-      </section>
+        </summary>
+        <div class="content-panel__body" id="group-list"></div>
+      </details>
 
-      <section class="content-panel" aria-labelledby="tags-heading">
-        <div class="section-heading">
-          <div>
-            <h2 id="tags-heading">Tags</h2>
-            <p>Translate the shared tags used by Projects, News, and Games.</p>
-          </div>
-          <span class="count-badge" id="tag-count">0</span>
-        </div>
-        <div id="tag-list"></div>
-      </section>
-
-      <section class="content-panel" aria-labelledby="projects-heading">
-        <div class="section-heading">
+      <details class="content-panel" aria-labelledby="projects-heading" open>
+        <summary class="section-heading">
           <div>
             <h2 id="projects-heading">Projects</h2>
             <p>Draft and published project content.</p>
           </div>
           <span class="count-badge" id="project-count">0</span>
-        </div>
-        <div class="table-wrap">
+        </summary>
+        <div class="table-wrap content-panel__body">
           <table>
             <thead>
               <tr><th>Project</th><th>Project Group</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
@@ -104,17 +93,17 @@
             <tbody id="project-list"></tbody>
           </table>
         </div>
-      </section>
+      </details>
 
-      <section class="content-panel" aria-labelledby="news-heading">
-        <div class="section-heading">
+      <details class="content-panel" aria-labelledby="news-heading" open>
+        <summary class="section-heading">
           <div>
             <h2 id="news-heading">News</h2>
             <p>Draft and published News posts.</p>
           </div>
           <span class="count-badge" id="news-count">0</span>
-        </div>
-        <div class="table-wrap">
+        </summary>
+        <div class="table-wrap content-panel__body">
           <table>
             <thead>
               <tr><th>News post</th><th>Date</th><th>Projects</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
@@ -122,7 +111,18 @@
             <tbody id="news-list"></tbody>
           </table>
         </div>
-      </section>
+      </details>
+
+      <details class="content-panel" aria-labelledby="tags-heading">
+        <summary class="section-heading">
+          <div>
+            <h2 id="tags-heading">Tags</h2>
+            <p>Translate the shared tags used by Projects, News, and Games.</p>
+          </div>
+          <span class="count-badge" id="tag-count">0</span>
+        </summary>
+        <div class="content-panel__body" id="tag-list"></div>
+      </details>
     </section>
 
     <section class="admin-card admin-card--form" id="group-form-view" hidden>
