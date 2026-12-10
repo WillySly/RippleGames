@@ -20,6 +20,22 @@ body {
   background-color: #000; /* or same as nav/hero edge color */
   font-family: 'FiraGo-Book', FiraGo, sans-serif; /* use your preferred font */
 }
+
+html:lang(ka) .navbar-links {
+  gap: clamp(12px, 1.6vw, 26px);
+  font-size: 0.9rem;
+}
+
+html:lang(ka) .content-page__title,
+html:lang(ka) .divider-title h2,
+html:lang(ka) .search-title {
+  font-family: 'FiraGo-Heavy', FiraGo, sans-serif;
+  letter-spacing: 0;
+}
+
+html:lang(ka) .what-we-do-teaser__inner p {
+  white-space: normal;
+}
 .logo{height:36px} .logo--sm{height:28px}
 .container-left-pad{
   padding-left: max(var(--gutter), calc((100vw - var(--content-max))/2 + var(--gutter)));

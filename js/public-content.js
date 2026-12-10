@@ -10,6 +10,14 @@ function localizedPath(path) {
   return window.RippleI18n?.localizePath(path) || path;
 }
 
+function translated(key, fallback, replacements = {}) {
+  const value = window.RippleI18n?.t(key, fallback) || fallback;
+  return Object.entries(replacements).reduce(
+    (text, [name, replacement]) => text.replaceAll(`{${name}}`, String(replacement)),
+    value,
+  );
+}
+
 function readCache(key, maxAge) {
   try {
     const cached = JSON.parse(window.localStorage.getItem(key));
@@ -237,7 +245,10 @@ async function renderProjects(config, cachedData = null) {
   }
   container.replaceChildren();
   if (!projects.length) {
-    container.append(emptyState('No published projects yet', 'Published Projects will appear here.'));
+    container.append(emptyState(
+      translated('publicContent.noProjectsTitle', 'No published projects yet'),
+      translated('publicContent.noProjectsBody', 'Published Projects will appear here.'),
+    ));
     return { groups, projects };
   }
 
@@ -275,7 +286,10 @@ async function renderNewsListing(config, cachedData = null) {
   }
   container.replaceChildren();
   if (!posts.length) {
-    container.append(emptyState('No published news yet', 'Published News posts will appear here.'));
+    container.append(emptyState(
+      translated('publicContent.noNewsTitle', 'No published news yet'),
+      translated('publicContent.noNewsBody', 'Published News posts will appear here.'),
+    ));
     return { posts };
   }
   const section = element('section', 'content-section');
@@ -342,7 +356,7 @@ function playableGameCard(game, { modifiers = '', showTags = false } = {}) {
   card.href = safePlayableUrl(game.playable_url);
   if (game.coverUrl) card.style.backgroundImage = `url("${game.coverUrl.replaceAll('"', '%22')}")`;
 
-  const action = element('span', 'playable-game-card__action', '▶ PLAY GAME');
+  const action = element('span', 'playable-game-card__action', translated('publicContent.playGame', '▶ PLAY GAME'));
   const body = element('div', 'image-card__content playable-game-card__content');
   body.append(element('h3', 'image-card__title playable-game-card__title', game.title));
 
@@ -364,7 +378,9 @@ function playableGamesSection(games) {
   if (!playableGames.length) return null;
 
   const section = element('section', 'content-section content-detail__section');
-  const heading = playableGames.length === 1 ? 'Play the Game' : 'Play the Games';
+  const heading = playableGames.length === 1
+    ? translated('publicContent.playSingle', 'Play the Game')
+    : translated('publicContent.playPlural', 'Play the Games');
   section.append(element('h2', 'content-section__heading', heading));
   const grid = element('div', 'content-grid playable-games-grid');
   playableGames.forEach((game) => {
@@ -392,7 +408,10 @@ async function renderGames(config, cachedData = null) {
   const playableGames = games.filter((game) => game?.title && safePlayableUrl(game.playable_url));
   container.replaceChildren();
   if (!playableGames.length) {
-    container.append(emptyState('No active games yet', 'Published games will appear here.'));
+    container.append(emptyState(
+      translated('publicContent.noGamesTitle', 'No active games yet'),
+      translated('publicContent.noGamesBody', 'Published games will appear here.'),
+    ));
     return { games };
   }
 
@@ -409,15 +428,15 @@ async function renderGames(config, cachedData = null) {
 function galleryCarousel(urls, contentTitle) {
   const section = element('section', 'content-section content-detail__section');
   const header = element('div', 'gallery-heading');
-  header.append(element('h2', 'content-section__heading', 'Gallery'));
+  header.append(element('h2', 'content-section__heading', translated('publicContent.gallery', 'Gallery')));
 
   const controls = element('div', 'gallery-controls');
   const previous = element('button', 'gallery-arrow', '←');
   const next = element('button', 'gallery-arrow', '→');
   previous.type = 'button';
   next.type = 'button';
-  previous.setAttribute('aria-label', 'Previous gallery images');
-  next.setAttribute('aria-label', 'Next gallery images');
+  previous.setAttribute('aria-label', translated('publicContent.galleryPrevious', 'Previous gallery images'));
+  next.setAttribute('aria-label', translated('publicContent.galleryNext', 'Next gallery images'));
   controls.append(previous, next);
   if (urls.length > 1) header.append(controls);
 
@@ -425,32 +444,48 @@ function galleryCarousel(urls, contentTitle) {
   const track = element('div', 'content-gallery');
   const dialog = document.createElement('dialog');
   dialog.className = 'gallery-lightbox';
-  dialog.setAttribute('aria-label', `${contentTitle} gallery image viewer`);
+  dialog.setAttribute('aria-label', translated(
+    'publicContent.galleryViewer',
+    '{title} gallery image viewer',
+    { title: contentTitle },
+  ));
   const close = element('button', 'gallery-lightbox__close', '×');
   const lightboxPrevious = element('button', 'gallery-lightbox__arrow gallery-lightbox__arrow--previous', '←');
   const lightboxNext = element('button', 'gallery-lightbox__arrow gallery-lightbox__arrow--next', '→');
   const lightboxImage = element('img', 'gallery-lightbox__image');
   const counter = element('p', 'gallery-lightbox__counter');
   [close, lightboxPrevious, lightboxNext].forEach((button) => { button.type = 'button'; });
-  close.setAttribute('aria-label', 'Close gallery');
-  lightboxPrevious.setAttribute('aria-label', 'Previous image');
-  lightboxNext.setAttribute('aria-label', 'Next image');
+  close.setAttribute('aria-label', translated('publicContent.galleryClose', 'Close gallery'));
+  lightboxPrevious.setAttribute('aria-label', translated('publicContent.imagePrevious', 'Previous image'));
+  lightboxNext.setAttribute('aria-label', translated('publicContent.imageNext', 'Next image'));
   let currentIndex = 0;
 
   const showImage = (index) => {
     currentIndex = (index + urls.length) % urls.length;
     lightboxImage.src = urls[currentIndex];
-    lightboxImage.alt = `${contentTitle} gallery image ${currentIndex + 1}`;
+    lightboxImage.alt = translated(
+      'publicContent.galleryImage',
+      '{title} gallery image {number}',
+      { title: contentTitle, number: currentIndex + 1 },
+    );
     counter.textContent = `${currentIndex + 1} / ${urls.length}`;
   };
 
   urls.forEach((url, index) => {
     const imageButton = element('button', 'gallery-slide');
     imageButton.type = 'button';
-    imageButton.setAttribute('aria-label', `Open gallery image ${index + 1}`);
+    imageButton.setAttribute('aria-label', translated(
+      'publicContent.openGalleryImage',
+      'Open gallery image {number}',
+      { number: index + 1 },
+    ));
     const image = element('img');
     image.src = url;
-    image.alt = `${contentTitle} gallery image ${index + 1}`;
+    image.alt = translated(
+      'publicContent.galleryImage',
+      '{title} gallery image {number}',
+      { title: contentTitle, number: index + 1 },
+    );
     image.loading = 'lazy';
     imageButton.append(image);
     imageButton.addEventListener('click', () => {
@@ -524,7 +559,11 @@ async function renderProjectDetail(config, cachedData = null) {
       .map((game) => ({ ...game, coverUrl: publicImageUrl(config, GAME_BUCKET, game.cover_image_path) }));
   }
   document.title = `${project.title} – RippleGames`;
-  container.replaceChildren(detailHeader(project.project_groups?.name || 'Project', project.title, project.short_summary));
+  container.replaceChildren(detailHeader(
+    project.project_groups?.name || translated('publicContent.project', 'Project'),
+    project.title,
+    project.short_summary,
+  ));
   const tags = tagsNode(project.project_tags);
   if (tags) container.append(tags);
   if (coverUrl) {
@@ -534,9 +573,9 @@ async function renderProjectDetail(config, cachedData = null) {
     container.append(image);
   }
   [
-    contentSection('Overview', project.overview_html),
-    contentSection('The Challenge', project.challenge_html),
-    contentSection('What We Did', project.what_we_did_html),
+    contentSection(translated('publicContent.overview', 'Overview'), project.overview_html),
+    contentSection(translated('publicContent.challenge', 'The Challenge'), project.challenge_html),
+    contentSection(translated('publicContent.whatWeDid', 'What We Did'), project.what_we_did_html),
   ].filter(Boolean).forEach((section) => container.append(section));
 
   const games = playableGamesSection(linkedGames);
@@ -547,7 +586,7 @@ async function renderProjectDetail(config, cachedData = null) {
     container.append(galleryCarousel(validGallery, project.title));
   }
   const relatedNews = (project.news_projects || []).map((row) => row.news_posts).filter(Boolean);
-  const related = relatedLinks('Related News', relatedNews, 'news');
+  const related = relatedLinks(translated('publicContent.relatedNews', 'Related News'), relatedNews, 'news');
   if (related) container.append(related);
   return { project, coverUrl, galleryUrls, linkedGames };
 }
@@ -609,7 +648,7 @@ async function renderNewsDetail(config, cachedData = null) {
     container.append(galleryCarousel(validGallery, post.title));
   }
   const projects = (post.news_projects || []).map((row) => row.projects).filter(Boolean);
-  const related = relatedLinks('Related Projects', projects, 'projects');
+  const related = relatedLinks(translated('publicContent.relatedProjects', 'Related Projects'), projects, 'projects');
   if (related) container.append(related);
   return { post, coverUrl, galleryUrls, linkedGames };
 }

@@ -56,7 +56,7 @@
 
   <!-- PLAY block -->
   <div class="game__framewrap">
-    <button id="btnFullscreen" class="btn btn--primary game__fs">Fullscreen</button>
+    <button id="btnFullscreen" class="btn btn--primary game__fs" data-i18n="gamePage.fullscreen">Fullscreen</button>
     <iframe id="gameFrame" class="game__iframe"
             src="/webgl/chompocalypse/index.html"
             allow="fullscreen"
@@ -90,8 +90,8 @@
     function exitFS(){ return document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen?.(); }
 
     btn.addEventListener('click', async () => {
-      if (isFS()) { await exitFS(); btn.textContent = 'Fullscreen'; }
-      else        { await enterFS(iframe); btn.textContent = 'Exit Fullscreen'; }
+      if (isFS()) { await exitFS(); btn.textContent = window.RippleI18n?.t('gamePage.fullscreen', 'Fullscreen') || 'Fullscreen'; }
+      else        { await enterFS(iframe); btn.textContent = window.RippleI18n?.t('gamePage.exitFullscreen', 'Exit Fullscreen') || 'Exit Fullscreen'; }
     });
   })();
 </script>

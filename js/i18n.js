@@ -3,7 +3,7 @@
 
   const DEFAULT_LOCALE = 'en';
   const SUPPORTED_LOCALES = ['en', 'ka'];
-  const LANGUAGE_LABELS = { en: 'EN', ka: 'ქართული' };
+  const LANGUAGE_LABELS = { en: 'EN', ka: 'KA' };
   const messages = window.RippleTranslations || { en: {}, ka: {} };
 
   function stripLocaleFromPath(pathname) {
@@ -113,6 +113,49 @@
     document.head.append(fallback);
   }
 
+  function applyTranslations(root = document) {
+    const navigationKeys = [
+      ['#about', 'common.aboutUs'],
+      ['what-we-do', 'common.whatWeDo'],
+      ['games', 'common.games'],
+      ['projects', 'common.projects'],
+      ['news', 'common.news'],
+      ['#contact', 'common.contact'],
+    ];
+    root.querySelectorAll('.navbar-link').forEach((link) => {
+      const href = link.getAttribute('href') || '';
+      const match = navigationKeys.find(([fragment]) => href.includes(fragment));
+      if (match) link.textContent = window.RippleI18n.t(match[1], link.textContent.trim());
+    });
+    root.querySelectorAll('.search-input').forEach((input) => {
+      input.placeholder = window.RippleI18n.t('common.search', input.placeholder || 'Search');
+      input.setAttribute('aria-label', window.RippleI18n.t('common.search', 'Search'));
+    });
+    root.querySelectorAll('.search-icon').forEach((button) => {
+      button.setAttribute('aria-label', window.RippleI18n.t('common.submitSearch', 'Submit search'));
+    });
+    root.querySelectorAll('.menu-toggle').forEach((button) => {
+      button.setAttribute('aria-label', window.RippleI18n.t('common.toggleNavigation', 'Toggle navigation'));
+    });
+    root.querySelectorAll('.navbar').forEach((navigation) => {
+      navigation.setAttribute('aria-label', window.RippleI18n.t('common.mainNavigation', 'Main navigation'));
+    });
+
+    root.querySelectorAll('[data-i18n]').forEach((node) => {
+      node.textContent = window.RippleI18n.t(node.dataset.i18n, node.textContent.trim());
+    });
+    root.querySelectorAll('[data-i18n-html]').forEach((node) => {
+      node.innerHTML = window.RippleI18n.t(node.dataset.i18nHtml, node.innerHTML.trim());
+    });
+    ['placeholder', 'aria-label', 'alt'].forEach((attribute) => {
+      const dataAttribute = `data-i18n-${attribute}`;
+      root.querySelectorAll(`[${dataAttribute}]`).forEach((node) => {
+        const key = node.getAttribute(dataAttribute);
+        node.setAttribute(attribute, window.RippleI18n.t(key, node.getAttribute(attribute) || ''));
+      });
+    });
+  }
+
   function localizeDocumentLinks() {
     if (window.location.protocol === 'file:') return;
     document.querySelectorAll('a[href]:not([data-no-localize])').forEach((link) => {
@@ -131,7 +174,7 @@
 
     const switcher = document.createElement('nav');
     switcher.className = 'lang-switcher';
-    switcher.setAttribute('aria-label', 'Language');
+    switcher.setAttribute('aria-label', window.RippleI18n.t('common.language', 'Language'));
 
     SUPPORTED_LOCALES.forEach((language, index) => {
       if (index) switcher.append(document.createTextNode('|'));
@@ -152,6 +195,7 @@
     document.documentElement.lang = locale;
     document.documentElement.dir = 'ltr';
     addAlternateLinks();
+    applyTranslations();
     localizeDocumentLinks();
     addLanguageSwitcher();
   }
@@ -164,6 +208,7 @@
     stripLocaleFromPath,
     localizePath,
     localeUrl,
+    applyTranslations,
     t(key, fallback = '') {
       const value = String(key || '').split('.').reduce((current, part) => current?.[part], messages[locale]);
       return typeof value === 'string' ? value : fallback || key;
