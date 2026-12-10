@@ -148,6 +148,10 @@ legend { padding: 0 8px; font-size: 1.15rem; font-weight: 750; }
 .preview-card__label { margin: 0; padding: 8px 10px; overflow: hidden; font-size: 0.8rem; text-overflow: ellipsis; white-space: nowrap; }
 .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .form-actions { margin-top: 18px; }
+.language-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 12px; padding-bottom: 14px; border-bottom: 1px solid #ddd; }
+.language-tabs > span:first-child { margin-right: 4px; font-size: 0.82rem; font-weight: 750; }
+.language-tabs button[aria-pressed="true"] { border-color: #1c1c1c; background: #1c1c1c; color: #fff; }
+.translation-state { margin-left: auto; color: #666; font-size: 0.82rem; text-transform: capitalize; }
 .checkbox-list { display: grid; gap: 8px; margin-top: 14px; }
 .checkbox-list label { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 500; }
 .checkbox-list input { width: 18px; min-height: 18px; margin: 0; }
@@ -162,4 +166,5 @@ legend { padding: 0 8px; font-size: 1.15rem; font-weight: 750; }
   .row-actions { margin-top: 12px; }
   th:nth-child(2), td:nth-child(2) { display: none; }
   .primary-actions button, .form-actions button { flex: 1 1 100%; }
+  .translation-state { flex-basis: 100%; margin-left: 0; }
 }

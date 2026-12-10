@@ -77,6 +77,17 @@
         <div id="group-list"></div>
       </section>
 
+      <section class="content-panel" aria-labelledby="tags-heading">
+        <div class="section-heading">
+          <div>
+            <h2 id="tags-heading">Tags</h2>
+            <p>Translate the shared tags used by Projects, News, and Games.</p>
+          </div>
+          <span class="count-badge" id="tag-count">0</span>
+        </div>
+        <div id="tag-list"></div>
+      </section>
+
       <section class="content-panel" aria-labelledby="projects-heading">
         <div class="section-heading">
           <div>
@@ -124,6 +135,12 @@
       </header>
       <form id="group-form">
         <input id="group-id" name="id" type="hidden" />
+        <div class="language-tabs" data-language-tabs="group" aria-label="Project Group content language">
+          <span>Content language</span>
+          <button class="button-secondary button-small" type="button" data-form-locale="en">EN</button>
+          <button class="button-secondary button-small" type="button" data-form-locale="ka">KA</button>
+          <span class="translation-state" id="group-translation-state"></span>
+        </div>
         <label for="group-name">Name</label>
         <input id="group-name" name="name" type="text" maxlength="160" required />
         <label for="group-description">Short description</label>
@@ -149,6 +166,13 @@
       <form id="game-form">
         <input id="game-id" name="id" type="hidden" />
 
+        <div class="language-tabs" data-language-tabs="game" aria-label="Game content language">
+          <span>Content language</span>
+          <button class="button-secondary button-small" type="button" data-form-locale="en">EN</button>
+          <button class="button-secondary button-small" type="button" data-form-locale="ka">KA</button>
+          <span class="translation-state" id="game-translation-state"></span>
+        </div>
+
         <fieldset>
           <legend>Game information</legend>
           <div class="field-grid">
@@ -159,7 +183,7 @@
             <div class="field">
               <label for="game-slug">Slug / internal identifier</label>
               <input id="game-slug" name="slug" type="text" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required />
-              <p class="field-help">Auto-generated from the title; edit if needed.</p>
+              <p class="field-help">Shared across languages. Auto-generated from the English title; edit if needed.</p>
             </div>
             <div class="field">
               <label for="game-playable-url">Playable URL or route</label>
@@ -180,7 +204,7 @@
           <legend>Tags</legend>
           <label for="game-tags">Tags</label>
           <input id="game-tags" name="tags" type="text" placeholder="Game, Education, Event" />
-          <p class="field-help">Separate tags with commas. Games reuse the existing CMS tags.</p>
+          <p class="field-help">Shared across languages. Enter canonical English names separated by commas; translate labels from the Tags list.</p>
         </fieldset>
 
         <fieldset>
@@ -188,8 +212,8 @@
           <p id="game-status-note">Choose whether to save this Game as inactive or make it active.</p>
           <p class="admin-message admin-message--error" id="game-form-message" role="alert" hidden></p>
           <div class="form-actions">
-            <button class="button-secondary" type="submit" data-game-active="false">Save as Inactive</button>
-            <button type="submit" data-game-active="true">Make Active</button>
+            <button class="button-secondary" type="submit" data-game-active="false">Save translation as Draft</button>
+            <button type="submit" data-game-active="true">Publish translation</button>
             <button class="button-secondary" data-cancel-form data-discard-game type="button">Discard changes</button>
           </div>
         </fieldset>
@@ -208,6 +232,13 @@
       <form id="project-form">
         <input id="project-id" name="id" type="hidden" />
 
+        <div class="language-tabs" data-language-tabs="project" aria-label="Project content language">
+          <span>Content language</span>
+          <button class="button-secondary button-small" type="button" data-form-locale="en">EN</button>
+          <button class="button-secondary button-small" type="button" data-form-locale="ka">KA</button>
+          <span class="translation-state" id="project-translation-state"></span>
+        </div>
+
         <fieldset>
           <legend>Basic information</legend>
           <div class="field-grid">
@@ -218,7 +249,7 @@
             <div class="field">
               <label for="project-slug">Slug</label>
               <input id="project-slug" name="slug" type="text" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required />
-              <p class="field-help">Auto-generated from the title; edit if needed.</p>
+              <p class="field-help">Shared across languages. Auto-generated from the English title; edit if needed.</p>
             </div>
             <div class="field">
               <label for="project-group">Project Group</label>
@@ -276,7 +307,7 @@
           <legend>Tags</legend>
           <label for="project-tags">Tags</label>
           <input id="project-tags" name="tags" type="text" placeholder="Game, Education, Event" />
-          <p class="field-help">Separate tags with commas.</p>
+          <p class="field-help">Shared across languages. Enter canonical English names separated by commas; translate labels from the Tags list.</p>
         </fieldset>
 
         <fieldset>
@@ -310,6 +341,13 @@
       <form id="news-form">
         <input id="news-id" name="id" type="hidden" />
 
+        <div class="language-tabs" data-language-tabs="news" aria-label="News content language">
+          <span>Content language</span>
+          <button class="button-secondary button-small" type="button" data-form-locale="en">EN</button>
+          <button class="button-secondary button-small" type="button" data-form-locale="ka">KA</button>
+          <span class="translation-state" id="news-translation-state"></span>
+        </div>
+
         <fieldset>
           <legend>Basic information</legend>
           <div class="field-grid">
@@ -320,7 +358,7 @@
             <div class="field">
               <label for="news-slug">Slug</label>
               <input id="news-slug" name="slug" type="text" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required />
-              <p class="field-help">Auto-generated from the title; edit if needed.</p>
+              <p class="field-help">Shared across languages. Auto-generated from the English title; edit if needed.</p>
             </div>
             <div class="field">
               <label for="news-date">Date</label>
@@ -362,7 +400,7 @@
           <legend>Tags</legend>
           <label for="news-tags">Tags</label>
           <input id="news-tags" name="tags" type="text" placeholder="Game, Education, Event" />
-          <p class="field-help">Separate tags with commas.</p>
+          <p class="field-help">Shared across languages. Enter canonical English names separated by commas; translate labels from the Tags list.</p>
         </fieldset>
 
         <fieldset>
@@ -387,6 +425,33 @@
             <button class="button-secondary" data-cancel-form data-discard-news type="button">Discard changes</button>
           </div>
         </fieldset>
+      </form>
+    </section>
+
+    <section class="admin-card admin-card--form" id="tag-form-view" hidden>
+      <header class="form-header">
+        <div>
+          <p class="admin-eyebrow">Tags</p>
+          <h1 id="tag-form-title">Edit Tag</h1>
+        </div>
+        <button class="button-secondary" data-cancel-form type="button">Cancel</button>
+      </header>
+      <form id="tag-form">
+        <input id="tag-id" name="id" type="hidden" />
+        <div class="language-tabs" data-language-tabs="tag" aria-label="Tag content language">
+          <span>Content language</span>
+          <button class="button-secondary button-small" type="button" data-form-locale="en">EN</button>
+          <button class="button-secondary button-small" type="button" data-form-locale="ka">KA</button>
+          <span class="translation-state" id="tag-translation-state"></span>
+        </div>
+        <label for="tag-name">Name</label>
+        <input id="tag-name" name="name" type="text" maxlength="80" required />
+        <p class="field-help">The tag slug and content assignments remain shared across languages.</p>
+        <p class="admin-message admin-message--error" id="tag-form-message" role="alert" hidden></p>
+        <div class="form-actions">
+          <button type="submit" id="save-tag-button">Save Tag Translation</button>
+          <button class="button-secondary" data-cancel-form type="button">Cancel</button>
+        </div>
       </form>
     </section>
 

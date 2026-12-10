@@ -18,6 +18,7 @@ const views = {
   gameForm: document.getElementById('game-form-view'),
   projectForm: document.getElementById('project-form-view'),
   newsForm: document.getElementById('news-form-view'),
+  tagForm: document.getElementById('tag-form-view'),
   unauthorized: document.getElementById('unauthorized-view'),
   configError: document.getElementById('config-error-view'),
 };
@@ -37,12 +38,16 @@ const elements = {
   gameCount: document.getElementById('game-count'),
   newsList: document.getElementById('news-list'),
   newsCount: document.getElementById('news-count'),
+  tagList: document.getElementById('tag-list'),
+  tagCount: document.getElementById('tag-count'),
   groupForm: document.getElementById('group-form'),
   groupFormTitle: document.getElementById('group-form-title'),
   groupFormMessage: document.getElementById('group-form-message'),
+  groupName: document.getElementById('group-name'),
   groupDescription: document.getElementById('group-description'),
   groupDescriptionCount: document.getElementById('group-description-count'),
   saveGroupButton: document.getElementById('save-group-button'),
+  groupTranslationState: document.getElementById('group-translation-state'),
   gameForm: document.getElementById('game-form'),
   gameFormTitle: document.getElementById('game-form-title'),
   gameFormMessage: document.getElementById('game-form-message'),
@@ -53,6 +58,7 @@ const elements = {
   gameCoverPreview: document.getElementById('game-cover-preview'),
   gameTags: document.getElementById('game-tags'),
   gameStatusNote: document.getElementById('game-status-note'),
+  gameTranslationState: document.getElementById('game-translation-state'),
   projectForm: document.getElementById('project-form'),
   projectFormTitle: document.getElementById('project-form-title'),
   projectFormMessage: document.getElementById('project-form-message'),
@@ -68,6 +74,7 @@ const elements = {
   tags: document.getElementById('project-tags'),
   projectGames: document.getElementById('project-games'),
   statusNote: document.getElementById('project-status-note'),
+  projectTranslationState: document.getElementById('project-translation-state'),
   newsForm: document.getElementById('news-form'),
   newsFormTitle: document.getElementById('news-form-title'),
   newsFormMessage: document.getElementById('news-form-message'),
@@ -84,6 +91,13 @@ const elements = {
   newsProjects: document.getElementById('news-projects'),
   newsGames: document.getElementById('news-games'),
   newsStatusNote: document.getElementById('news-status-note'),
+  newsTranslationState: document.getElementById('news-translation-state'),
+  tagForm: document.getElementById('tag-form'),
+  tagFormTitle: document.getElementById('tag-form-title'),
+  tagFormMessage: document.getElementById('tag-form-message'),
+  tagName: document.getElementById('tag-name'),
+  tagTranslationState: document.getElementById('tag-translation-state'),
+  saveTagButton: document.getElementById('save-tag-button'),
   configErrorMessage: document.getElementById('config-error-message'),
 };
 
@@ -92,6 +106,9 @@ const state = {
   games: [],
   projects: [],
   newsPosts: [],
+  tags: [],
+  currentGroup: null,
+  currentTag: null,
   currentProject: null,
   coverSignedUrl: '',
   pendingCover: null,
@@ -116,6 +133,8 @@ const state = {
   removeGameCover: false,
   gameObjectUrls: [],
   gameSlugManuallyEdited: false,
+  formLocales: { group: 'en', project: 'en', news: 'en', game: 'en', tag: 'en' },
+  translations: { group: {}, project: {}, news: {}, game: {}, tag: {} },
   sessionVersion: 0,
   authorizedUserId: '',
 };
@@ -152,6 +171,160 @@ function slugify(value) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .replace(/-{2,}/g, '-');
+}
+
+const ADMIN_LOCALES = ['en', 'ka'];
+const TRANSLATION_MODELS = {
+  group: {
+    table: 'project_group_translations',
+    idColumn: 'project_group_id',
+    fields: ['name', 'short_description'],
+  },
+  project: {
+    table: 'project_translations',
+    idColumn: 'project_id',
+    fields: ['title', 'short_summary', 'overview_html', 'challenge_html', 'what_we_did_html'],
+  },
+  news: {
+    table: 'news_post_translations',
+    idColumn: 'news_id',
+    fields: ['title', 'short_summary', 'body_html'],
+  },
+  game: {
+    table: 'game_translations',
+    idColumn: 'game_id',
+    fields: ['title'],
+  },
+  tag: {
+    table: 'tag_translations',
+    idColumn: 'tag_id',
+    fields: ['name'],
+  },
+};
+
+function blankTranslation(kind) {
+  return Object.fromEntries([
+    ...TRANSLATION_MODELS[kind].fields.map((field) => [field, '']),
+    ['status', 'draft'],
+    ['_exists', false],
+  ]);
+}
+
+function setTranslations(kind, rows = [], englishFallback = {}) {
+  const translations = {};
+  rows.forEach((row) => {
+    translations[row.locale] = { ...row, _exists: true };
+  });
+  if (!translations.en) translations.en = { ...blankTranslation(kind), ...englishFallback };
+  ADMIN_LOCALES.forEach((locale) => {
+    if (!translations[locale]) translations[locale] = blankTranslation(kind);
+  });
+  state.translations[kind] = translations;
+  state.formLocales[kind] = 'en';
+}
+
+function captureCurrentTranslation(kind) {
+  const locale = state.formLocales[kind];
+  if (!locale) return;
+  const current = state.translations[kind][locale] || blankTranslation(kind);
+  const values = { ...current };
+  if (kind === 'group') {
+    values.name = elements.groupName.value;
+    values.short_description = elements.groupDescription.value;
+  } else if (kind === 'project') {
+    values.title = elements.projectTitle.value;
+    values.short_summary = elements.projectSummary.value;
+    values.overview_html = sanitizeRichText(document.getElementById('overview-editor').innerHTML);
+    values.challenge_html = sanitizeRichText(document.getElementById('challenge-editor').innerHTML);
+    values.what_we_did_html = sanitizeRichText(document.getElementById('work-editor').innerHTML);
+  } else if (kind === 'news') {
+    values.title = elements.newsTitle.value;
+    values.short_summary = elements.newsSummary.value;
+    values.body_html = sanitizeRichText(document.getElementById('news-body-editor').innerHTML);
+  } else if (kind === 'game') {
+    values.title = elements.gameTitle.value;
+  } else if (kind === 'tag') {
+    values.name = elements.tagName.value;
+  }
+  state.translations[kind][locale] = values;
+}
+
+function translationStatusLabel(kind, translation) {
+  if (!translation?._exists && !hasTranslationContent(kind, translation)) return 'Not saved';
+  return translation?.status || 'draft';
+}
+
+function updateLanguageTabs(kind) {
+  const locale = state.formLocales[kind];
+  document.querySelectorAll(`[data-language-tabs="${kind}"] [data-form-locale]`).forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.formLocale === locale));
+  });
+  const statusElement = elements[`${kind}TranslationState`];
+  if (statusElement) statusElement.textContent = `${locale.toUpperCase()}: ${translationStatusLabel(kind, state.translations[kind][locale])}`;
+}
+
+function applyCurrentTranslation(kind) {
+  const translation = state.translations[kind][state.formLocales[kind]] || blankTranslation(kind);
+  if (kind === 'group') {
+    elements.groupName.value = translation.name || '';
+    elements.groupDescription.value = translation.short_description || '';
+    elements.groupDescriptionCount.textContent = String(elements.groupDescription.value.length);
+  } else if (kind === 'project') {
+    elements.projectTitle.value = translation.title || '';
+    elements.projectSummary.value = translation.short_summary || '';
+    document.getElementById('overview-editor').innerHTML = sanitizeRichText(translation.overview_html || '');
+    document.getElementById('challenge-editor').innerHTML = sanitizeRichText(translation.challenge_html || '');
+    document.getElementById('work-editor').innerHTML = sanitizeRichText(translation.what_we_did_html || '');
+    updateProjectCounters();
+    elements.statusNote.textContent = `Current ${state.formLocales.project.toUpperCase()} translation: ${translationStatusLabel(kind, translation)}.`;
+  } else if (kind === 'news') {
+    elements.newsTitle.value = translation.title || '';
+    elements.newsSummary.value = translation.short_summary || '';
+    document.getElementById('news-body-editor').innerHTML = sanitizeRichText(translation.body_html || '');
+    updateNewsCounters();
+    elements.newsStatusNote.textContent = `Current ${state.formLocales.news.toUpperCase()} translation: ${translationStatusLabel(kind, translation)}.`;
+  } else if (kind === 'game') {
+    elements.gameTitle.value = translation.title || '';
+    elements.gameStatusNote.textContent = `Current ${state.formLocales.game.toUpperCase()} translation: ${translationStatusLabel(kind, translation)}.`;
+  } else if (kind === 'tag') {
+    elements.tagName.value = translation.name || '';
+  }
+  updateLanguageTabs(kind);
+}
+
+function switchFormLocale(kind, locale) {
+  if (!ADMIN_LOCALES.includes(locale) || locale === state.formLocales[kind]) return;
+  captureCurrentTranslation(kind);
+  state.formLocales[kind] = locale;
+  applyCurrentTranslation(kind);
+  if (kind === 'project') scheduleProjectDraftSave();
+  if (kind === 'news') scheduleNewsDraftSave();
+}
+
+function hasTranslationContent(kind, translation) {
+  return TRANSLATION_MODELS[kind].fields.some((field) => String(translation?.[field] || '').trim());
+}
+
+async function saveTranslations(kind, parentId) {
+  const model = TRANSLATION_MODELS[kind];
+  const rows = ADMIN_LOCALES
+    .map((locale) => ({ locale, translation: state.translations[kind][locale] }))
+    .filter(({ translation }) => translation?._exists || hasTranslationContent(kind, translation))
+    .map(({ locale, translation }) => ({
+      [model.idColumn]: parentId,
+      locale,
+      ...Object.fromEntries(model.fields.map((field) => [field, translation[field] || ''])),
+      status: translation.status || 'draft',
+    }));
+  if (!rows.length) return;
+  const { error } = await supabase.from(model.table).upsert(rows, { onConflict: `${model.idColumn},locale` });
+  if (error) throw error;
+  rows.forEach((row) => { state.translations[kind][row.locale]._exists = true; });
+}
+
+function anyPublishedTranslation(kind) {
+  return Object.values(state.translations[kind]).some((translation) =>
+    translation?.status === 'published' && hasTranslationContent(kind, translation));
 }
 
 function openDraftDatabase() {
@@ -210,6 +383,7 @@ async function clearProjectDraft() {
 }
 
 function captureProjectDraft() {
+  captureCurrentTranslation('project');
   return {
     projectId: document.getElementById('project-id').value || null,
     title: elements.projectTitle.value,
@@ -219,6 +393,8 @@ function captureProjectDraft() {
     overviewHtml: sanitizeRichText(document.getElementById('overview-editor').innerHTML),
     challengeHtml: sanitizeRichText(document.getElementById('challenge-editor').innerHTML),
     whatWeDidHtml: sanitizeRichText(document.getElementById('work-editor').innerHTML),
+    locale: state.formLocales.project,
+    translations: JSON.parse(JSON.stringify(state.translations.project)),
     tags: elements.tags.value,
     gameIds: [...elements.projectGames.querySelectorAll('input:checked')].map((input) => input.value),
     pendingCover: state.pendingCover,
@@ -282,6 +458,7 @@ async function clearNewsDraft() {
 }
 
 function captureNewsDraft() {
+  captureCurrentTranslation('news');
   return {
     newsId: document.getElementById('news-id').value || null,
     title: elements.newsTitle.value,
@@ -289,6 +466,8 @@ function captureNewsDraft() {
     newsDate: elements.newsDate.value,
     shortSummary: elements.newsSummary.value,
     bodyHtml: sanitizeRichText(document.getElementById('news-body-editor').innerHTML),
+    locale: state.formLocales.news,
+    translations: JSON.parse(JSON.stringify(state.translations.news)),
     tags: elements.newsTags.value,
     projectIds: [...elements.newsProjects.querySelectorAll('input:checked')].map((input) => input.value),
     gameIds: [...elements.newsGames.querySelectorAll('input:checked')].map((input) => input.value),
@@ -370,7 +549,7 @@ async function handleSession(session) {
   }
 
   const preserveOpenView = state.authorizedUserId === session.user.id
-    && (!views.projectForm.hidden || !views.groupForm.hidden || !views.newsForm.hidden || !views.gameForm.hidden);
+    && (!views.projectForm.hidden || !views.groupForm.hidden || !views.newsForm.hidden || !views.gameForm.hidden || !views.tagForm.hidden);
   if (!preserveOpenView) showOnly('loading');
   const { data, error } = await supabase
     .from('admin_users')
@@ -421,7 +600,7 @@ async function initializeAdmin() {
 
 async function loadDashboard(successMessage = '') {
   setMessage(elements.dashboardMessage, 'Loading content…');
-  const [groupsResult, projectsResult, newsResult, gamesResult] = await Promise.all([
+  const [groupsResult, projectsResult, newsResult, gamesResult, tagsResult] = await Promise.all([
     supabase.from('project_groups').select('*').order('name'),
     supabase
       .from('projects')
@@ -435,12 +614,13 @@ async function loadDashboard(successMessage = '') {
       .from('games')
       .select('id,title,slug,playable_url,is_active,cover_image_path,updated_at')
       .order('updated_at', { ascending: false }),
+    supabase.from('tags').select('*').order('name'),
   ]);
 
-  if (groupsResult.error || projectsResult.error || newsResult.error || gamesResult.error) {
+  if (groupsResult.error || projectsResult.error || newsResult.error || gamesResult.error || tagsResult.error) {
     setMessage(
       elements.dashboardMessage,
-      formatError(groupsResult.error || projectsResult.error || newsResult.error || gamesResult.error, 'Content could not be loaded.'),
+      formatError(groupsResult.error || projectsResult.error || newsResult.error || gamesResult.error || tagsResult.error, 'Content could not be loaded.'),
       true,
     );
     return;
@@ -450,7 +630,9 @@ async function loadDashboard(successMessage = '') {
   state.projects = projectsResult.data || [];
   state.newsPosts = newsResult.data || [];
   state.games = gamesResult.data || [];
+  state.tags = tagsResult.data || [];
   renderGroups();
+  renderTags();
   renderGames();
   renderProjects();
   renderNews();
@@ -483,6 +665,30 @@ function renderGroups() {
     );
     row.append(content, actions);
     elements.groupList.append(row);
+  });
+}
+
+function renderTags() {
+  elements.tagList.replaceChildren();
+  elements.tagCount.textContent = String(state.tags.length);
+  if (!state.tags.length) {
+    elements.tagList.append(createEmptyRow('No tags yet. Tags are created when they are assigned to content.'));
+    return;
+  }
+  state.tags.forEach((tag) => {
+    const row = document.createElement('article');
+    row.className = 'group-row';
+    const content = document.createElement('div');
+    const title = document.createElement('h3');
+    title.textContent = tag.name;
+    const slug = document.createElement('p');
+    slug.textContent = tag.slug;
+    content.append(title, slug);
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+    actions.append(createButton('Edit translations', 'button-secondary button-small', () => openTagForm(tag)));
+    row.append(content, actions);
+    elements.tagList.append(row);
   });
 }
 
@@ -606,16 +812,34 @@ function renderNews() {
   });
 }
 
-function openGroupForm(group = null) {
+async function openGroupForm(group = null) {
   elements.groupForm.reset();
   setMessage(elements.groupFormMessage);
+  state.currentGroup = group;
   document.getElementById('group-id').value = group?.id || '';
-  document.getElementById('group-name').value = group?.name || '';
-  elements.groupDescription.value = group?.short_description || '';
-  elements.groupDescriptionCount.textContent = String(elements.groupDescription.value.length);
   elements.groupFormTitle.textContent = group ? 'Edit Project Group' : 'New Project Group';
+  if (group) {
+    showOnly('loading');
+    const { data, error } = await supabase
+      .from('project_group_translations')
+      .select('*')
+      .eq('project_group_id', group.id);
+    if (error) {
+      showOnly('dashboard');
+      setMessage(elements.dashboardMessage, formatError(error, 'Project Group translations could not be loaded.'), true);
+      return;
+    }
+    setTranslations('group', data, {
+      name: group.name,
+      short_description: group.short_description || '',
+      status: 'published',
+    });
+  } else {
+    setTranslations('group', [], { status: 'published' });
+  }
+  applyCurrentTranslation('group');
   showOnly('groupForm');
-  document.getElementById('group-name').focus();
+  elements.groupName.focus();
 }
 
 async function saveGroup(event) {
@@ -624,20 +848,27 @@ async function saveGroup(event) {
   elements.saveGroupButton.disabled = true;
 
   const formData = new FormData(elements.groupForm);
-  const id = String(formData.get('id') || '');
+  const existingId = String(formData.get('id') || '');
+  const id = existingId || crypto.randomUUID();
+  captureCurrentTranslation('group');
+  state.translations.group[state.formLocales.group].status = 'published';
+  const english = state.translations.group.en;
   const values = {
-    name: String(formData.get('name') || '').trim(),
-    short_description: String(formData.get('short_description') || '').trim(),
+    id,
+    name: String(english.name || '').trim(),
+    short_description: String(english.short_description || '').trim(),
   };
 
   try {
-    const query = id
+    if (!values.name) throw new Error('An English Project Group name is required.');
+    const query = existingId
       ? supabase.from('project_groups').update(values).eq('id', id)
       : supabase.from('project_groups').insert(values);
     const { error } = await query;
     if (error) throw error;
+    await saveTranslations('group', id);
     showOnly('dashboard');
-    await loadDashboard(id ? 'Project Group updated.' : 'Project Group created.');
+    await loadDashboard(existingId ? 'Project Group translation updated.' : 'Project Group created.');
   } catch (error) {
     setMessage(elements.groupFormMessage, formatError(error, 'Project Group could not be saved.'), true);
   } finally {
@@ -654,6 +885,50 @@ async function deleteGroup(group) {
     return;
   }
   await loadDashboard('Project Group deleted.');
+}
+
+async function openTagForm(tag) {
+  elements.tagForm.reset();
+  setMessage(elements.tagFormMessage);
+  state.currentTag = tag;
+  elements.tagFormTitle.textContent = `Edit Tag: ${tag.name}`;
+  document.getElementById('tag-id').value = tag.id;
+  showOnly('loading');
+  const { data, error } = await supabase
+    .from('tag_translations')
+    .select('*')
+    .eq('tag_id', tag.id);
+  if (error) {
+    showOnly('dashboard');
+    setMessage(elements.dashboardMessage, formatError(error, 'Tag translations could not be loaded.'), true);
+    return;
+  }
+  setTranslations('tag', data, { name: tag.name, status: 'published' });
+  applyCurrentTranslation('tag');
+  showOnly('tagForm');
+  elements.tagName.focus();
+}
+
+async function saveTag(event) {
+  event.preventDefault();
+  setMessage(elements.tagFormMessage);
+  elements.saveTagButton.disabled = true;
+  const tagId = document.getElementById('tag-id').value;
+  captureCurrentTranslation('tag');
+  state.translations.tag[state.formLocales.tag].status = 'published';
+  const english = state.translations.tag.en;
+  try {
+    if (!tagId || !String(english.name || '').trim()) throw new Error('An English tag name is required.');
+    const { error } = await supabase.from('tags').update({ name: english.name.trim() }).eq('id', tagId);
+    if (error) throw error;
+    await saveTranslations('tag', tagId);
+    showOnly('dashboard');
+    await loadDashboard('Tag translation updated.');
+  } catch (error) {
+    setMessage(elements.tagFormMessage, formatError(error, 'Tag translation could not be saved.'), true);
+  } finally {
+    elements.saveTagButton.disabled = false;
+  }
 }
 
 function resetGameMediaState() {
@@ -698,21 +973,23 @@ async function openGameForm(gameId = null) {
   setMessage(elements.gameFormMessage);
   state.currentGame = null;
   state.gameSlugManuallyEdited = Boolean(gameId);
+  setTranslations('game');
 
   if (!gameId) {
     elements.gameFormTitle.textContent = 'New Game';
-    elements.gameStatusNote.textContent = 'Choose whether to save this Game as inactive or make it active.';
+    applyCurrentTranslation('game');
     showOnly('gameForm');
     elements.gameTitle.focus();
     return;
   }
 
   showOnly('loading');
-  const [gameResult, tagsResult] = await Promise.all([
+  const [gameResult, tagsResult, translationsResult] = await Promise.all([
     supabase.from('games').select('*').eq('id', gameId).single(),
     supabase.from('game_tags').select('tags(name)').eq('game_id', gameId),
+    supabase.from('game_translations').select('*').eq('game_id', gameId),
   ]);
-  const error = gameResult.error || tagsResult.error;
+  const error = gameResult.error || tagsResult.error || translationsResult.error;
   if (error) {
     showOnly('dashboard');
     setMessage(elements.dashboardMessage, formatError(error, 'Game could not be loaded.'), true);
@@ -723,11 +1000,14 @@ async function openGameForm(gameId = null) {
   state.currentGame = game;
   elements.gameFormTitle.textContent = 'Edit Game';
   document.getElementById('game-id').value = game.id;
-  elements.gameTitle.value = game.title;
   elements.gameSlug.value = game.slug;
   elements.gamePlayableUrl.value = game.playable_url;
   elements.gameTags.value = (tagsResult.data || []).map((row) => row.tags?.name).filter(Boolean).join(', ');
-  elements.gameStatusNote.textContent = `Current status: ${game.is_active ? 'active' : 'inactive'}. Choose an action below.`;
+  setTranslations('game', translationsResult.data, {
+    title: game.title,
+    status: game.is_active ? 'published' : 'draft',
+  });
+  applyCurrentTranslation('game');
 
   try {
     state.gameCoverSignedUrl = await signedUrl(game.cover_image_path, GAME_STORAGE_BUCKET);
@@ -746,8 +1026,9 @@ async function saveGameTags(gameId, tagValues) {
   const { data: tags, error: tagError } = await supabase
     .from('tags')
     .upsert(tagValues, { onConflict: 'slug' })
-    .select('id');
+    .select('id,name');
   if (tagError) throw tagError;
+  await ensureEnglishTagTranslations(tags);
   const { error: joinError } = await supabase
     .from('game_tags')
     .insert(tags.map((tag) => ({ game_id: gameId, tag_id: tag.id })));
@@ -766,19 +1047,22 @@ async function saveGame(event) {
   const existingId = String(formData.get('id') || '');
   const gameId = existingId || crypto.randomUUID();
   const oldCoverPath = state.currentGame?.cover_image_path || '';
+  captureCurrentTranslation('game');
+  state.translations.game[state.formLocales.game].status = requestedActive === 'true' ? 'published' : 'draft';
+  const english = state.translations.game.en;
   const values = {
     id: gameId,
-    title: String(formData.get('title') || '').trim(),
+    title: String(english.title || '').trim(),
     slug: slugify(String(formData.get('slug') || '')),
     playable_url: String(formData.get('playable_url') || '').trim(),
     cover_image_path: state.removeGameCover && !state.pendingGameCover ? null : oldCoverPath || null,
-    is_active: requestedActive === 'true',
+    is_active: anyPublishedTranslation('game'),
   };
   elements.gameSlug.value = values.slug;
 
   try {
     if (!values.title || !values.slug || !values.playable_url) {
-      throw new Error('Title, slug, and playable URL/route are required.');
+      throw new Error('An English title, slug, and playable URL/route are required.');
     }
     const saveResult = existingId
       ? await supabase.from('games').update(values).eq('id', gameId).select().single()
@@ -786,6 +1070,7 @@ async function saveGame(event) {
     if (saveResult.error) throw saveResult.error;
     state.currentGame = saveResult.data;
     document.getElementById('game-id').value = gameId;
+    await saveTranslations('game', gameId);
 
     await saveGameTags(gameId, normalizedTags(String(formData.get('tags') || '')));
 
@@ -807,7 +1092,7 @@ async function saveGame(event) {
 
     resetGameMediaState();
     showOnly('dashboard');
-    await loadDashboard(values.is_active ? 'Game activated.' : 'Game saved as inactive.');
+    await loadDashboard(requestedActive === 'true' ? 'Game translation published.' : 'Game translation saved as Draft.');
   } catch (error) {
     setMessage(elements.gameFormMessage, formatError(error, 'Game could not be saved.'), true);
   } finally {
@@ -919,13 +1204,14 @@ async function openProjectForm(projectId = null, { persistDraft = true } = {}) {
   setMessage(elements.projectFormMessage);
   state.currentProject = null;
   state.slugManuallyEdited = Boolean(projectId);
+  setTranslations('project');
   ['overview-editor', 'challenge-editor', 'work-editor'].forEach((id) => {
     document.getElementById(id).innerHTML = '';
   });
 
   if (!projectId) {
     elements.projectFormTitle.textContent = 'New Project';
-    elements.statusNote.textContent = 'Choose whether to save this project as a draft or publish it.';
+    applyCurrentTranslation('project');
     populateGroupSelect();
     populateGameSelector(elements.projectGames, 'game_ids');
     updateProjectCounters();
@@ -936,14 +1222,15 @@ async function openProjectForm(projectId = null, { persistDraft = true } = {}) {
   }
 
   showOnly('loading');
-  const [projectResult, tagsResult, galleryResult, gamesResult] = await Promise.all([
+  const [projectResult, tagsResult, galleryResult, gamesResult, translationsResult] = await Promise.all([
     supabase.from('projects').select('*').eq('id', projectId).single(),
     supabase.from('project_tags').select('tags(name)').eq('project_id', projectId),
     supabase.from('project_gallery_images').select('*').eq('project_id', projectId).order('sort_order'),
     supabase.from('project_games').select('game_id').eq('project_id', projectId),
+    supabase.from('project_translations').select('*').eq('project_id', projectId),
   ]);
 
-  const error = projectResult.error || tagsResult.error || galleryResult.error || gamesResult.error;
+  const error = projectResult.error || tagsResult.error || galleryResult.error || gamesResult.error || translationsResult.error;
   if (error) {
     showOnly('dashboard');
     setMessage(elements.dashboardMessage, formatError(error, 'Project could not be loaded.'), true);
@@ -955,17 +1242,19 @@ async function openProjectForm(projectId = null, { persistDraft = true } = {}) {
   state.existingGallery = galleryResult.data || [];
   elements.projectFormTitle.textContent = 'Edit Project';
   document.getElementById('project-id').value = project.id;
-  elements.projectTitle.value = project.title;
   elements.projectSlug.value = project.slug;
   populateGroupSelect(project.project_group_id);
-  elements.projectSummary.value = project.short_summary || '';
-  document.getElementById('overview-editor').innerHTML = sanitizeRichText(project.overview_html || '');
-  document.getElementById('challenge-editor').innerHTML = sanitizeRichText(project.challenge_html || '');
-  document.getElementById('work-editor').innerHTML = sanitizeRichText(project.what_we_did_html || '');
+  setTranslations('project', translationsResult.data, {
+    title: project.title,
+    short_summary: project.short_summary || '',
+    overview_html: project.overview_html || '',
+    challenge_html: project.challenge_html || '',
+    what_we_did_html: project.what_we_did_html || '',
+    status: project.status,
+  });
+  applyCurrentTranslation('project');
   elements.tags.value = (tagsResult.data || []).map((row) => row.tags?.name).filter(Boolean).join(', ');
   populateGameSelector(elements.projectGames, 'game_ids', (gamesResult.data || []).map((row) => row.game_id));
-  elements.statusNote.textContent = `Current status: ${project.status}. Choose an action below.`;
-  updateProjectCounters();
 
   try {
     const urls = await Promise.all([
@@ -1001,13 +1290,25 @@ async function restoreProjectDraft() {
     return false;
   }
 
-  elements.projectTitle.value = draft.title || '';
   elements.projectSlug.value = draft.slug || '';
   elements.projectGroup.value = draft.projectGroupId || '';
-  elements.projectSummary.value = draft.shortSummary || '';
-  document.getElementById('overview-editor').innerHTML = sanitizeRichText(draft.overviewHtml || '');
-  document.getElementById('challenge-editor').innerHTML = sanitizeRichText(draft.challengeHtml || '');
-  document.getElementById('work-editor').innerHTML = sanitizeRichText(draft.whatWeDidHtml || '');
+  if (draft.translations) {
+    state.translations.project = draft.translations;
+    ADMIN_LOCALES.forEach((locale) => {
+      if (!state.translations.project[locale]) state.translations.project[locale] = blankTranslation('project');
+    });
+    state.formLocales.project = ADMIN_LOCALES.includes(draft.locale) ? draft.locale : 'en';
+  } else {
+    state.translations.project.en = {
+      ...state.translations.project.en,
+      title: draft.title || '',
+      short_summary: draft.shortSummary || '',
+      overview_html: draft.overviewHtml || '',
+      challenge_html: draft.challengeHtml || '',
+      what_we_did_html: draft.whatWeDidHtml || '',
+    };
+  }
+  applyCurrentTranslation('project');
   elements.tags.value = draft.tags || '';
   populateGameSelector(elements.projectGames, 'game_ids', Array.isArray(draft.gameIds) ? draft.gameIds : []);
   state.pendingCover = draft.pendingCover || null;
@@ -1119,6 +1420,15 @@ function normalizedTags(rawTags) {
   return [...bySlug.values()];
 }
 
+async function ensureEnglishTagTranslations(tags) {
+  if (!tags.length) return;
+  const { error } = await supabase.from('tag_translations').upsert(
+    tags.map((tag) => ({ tag_id: tag.id, locale: 'en', name: tag.name, status: 'published' })),
+    { onConflict: 'tag_id,locale', ignoreDuplicates: true },
+  );
+  if (error) throw error;
+}
+
 async function saveProjectTags(projectId, tagValues) {
   const { error: deleteError } = await supabase.from('project_tags').delete().eq('project_id', projectId);
   if (deleteError) throw deleteError;
@@ -1127,8 +1437,9 @@ async function saveProjectTags(projectId, tagValues) {
   const { data: tags, error: tagError } = await supabase
     .from('tags')
     .upsert(tagValues, { onConflict: 'slug' })
-    .select('id');
+    .select('id,name');
   if (tagError) throw tagError;
+  await ensureEnglishTagTranslations(tags);
 
   const { error: joinError } = await supabase
     .from('project_tags')
@@ -1158,24 +1469,27 @@ async function saveProject(event) {
   const existingId = String(formData.get('id') || '');
   const projectId = existingId || crypto.randomUUID();
   const oldCoverPath = state.currentProject?.cover_image_path || '';
+  captureCurrentTranslation('project');
+  state.translations.project[state.formLocales.project].status = requestedStatus;
+  const english = state.translations.project.en;
 
   const values = {
     id: projectId,
-    title: String(formData.get('title') || '').trim(),
+    title: String(english.title || '').trim(),
     slug: slugify(String(formData.get('slug') || '')),
     project_group_id: String(formData.get('project_group_id') || ''),
-    short_summary: String(formData.get('short_summary') || '').trim(),
+    short_summary: String(english.short_summary || '').trim(),
     cover_image_path: state.removeCover && !state.pendingCover ? null : oldCoverPath || null,
-    overview_html: sanitizeRichText(document.getElementById('overview-editor').innerHTML),
-    challenge_html: sanitizeRichText(document.getElementById('challenge-editor').innerHTML),
-    what_we_did_html: sanitizeRichText(document.getElementById('work-editor').innerHTML),
-    status: requestedStatus,
+    overview_html: sanitizeRichText(english.overview_html || ''),
+    challenge_html: sanitizeRichText(english.challenge_html || ''),
+    what_we_did_html: sanitizeRichText(english.what_we_did_html || ''),
+    status: anyPublishedTranslation('project') ? 'published' : 'draft',
   };
   elements.projectSlug.value = values.slug;
 
   try {
     if (!values.title || !values.slug || !values.project_group_id) {
-      throw new Error('Title, slug, and Project Group are required.');
+      throw new Error('An English title, slug, and Project Group are required.');
     }
 
     const saveResult = existingId
@@ -1183,6 +1497,8 @@ async function saveProject(event) {
       : await supabase.from('projects').insert(values).select().single();
     if (saveResult.error) throw saveResult.error;
     state.currentProject = saveResult.data;
+    document.getElementById('project-id').value = projectId;
+    await saveTranslations('project', projectId);
 
     await saveProjectTags(projectId, normalizedTags(String(formData.get('tags') || '')));
     await saveLinkedGames('project_games', 'project_id', projectId, formData.getAll('game_ids').map(String));
@@ -1234,7 +1550,7 @@ async function saveProject(event) {
     await clearProjectDraft();
     resetProjectMediaState();
     showOnly('dashboard');
-    await loadDashboard(requestedStatus === 'published' ? 'Project published.' : 'Project saved as Draft.');
+    await loadDashboard(requestedStatus === 'published' ? 'Project translation published.' : 'Project translation saved as Draft.');
   } catch (error) {
     setMessage(elements.projectFormMessage, formatError(error, 'Project could not be saved.'), true);
   } finally {
@@ -1379,12 +1695,13 @@ async function openNewsForm(newsId = null, { persistDraft = true } = {}) {
   setMessage(elements.newsFormMessage);
   state.currentNews = null;
   state.newsSlugManuallyEdited = Boolean(newsId);
+  setTranslations('news');
   document.getElementById('news-body-editor').innerHTML = '';
 
   if (!newsId) {
     elements.newsFormTitle.textContent = 'New News Post';
     elements.newsDate.value = localDateValue();
-    elements.newsStatusNote.textContent = 'Choose whether to save this News post as a draft or publish it.';
+    applyCurrentTranslation('news');
     populateNewsProjects();
     populateGameSelector(elements.newsGames, 'game_ids');
     updateNewsCounters();
@@ -1395,14 +1712,15 @@ async function openNewsForm(newsId = null, { persistDraft = true } = {}) {
   }
 
   showOnly('loading');
-  const [newsResult, tagsResult, projectsResult, gamesResult, galleryResult] = await Promise.all([
+  const [newsResult, tagsResult, projectsResult, gamesResult, galleryResult, translationsResult] = await Promise.all([
     supabase.from('news_posts').select('*').eq('id', newsId).single(),
     supabase.from('news_tags').select('tags(name)').eq('news_id', newsId),
     supabase.from('news_projects').select('project_id').eq('news_id', newsId),
     supabase.from('news_games').select('game_id').eq('news_id', newsId),
     supabase.from('news_gallery_images').select('*').eq('news_id', newsId).order('sort_order'),
+    supabase.from('news_post_translations').select('*').eq('news_id', newsId),
   ]);
-  const error = newsResult.error || tagsResult.error || projectsResult.error || gamesResult.error || galleryResult.error;
+  const error = newsResult.error || tagsResult.error || projectsResult.error || gamesResult.error || galleryResult.error || translationsResult.error;
   if (error) {
     showOnly('dashboard');
     setMessage(elements.dashboardMessage, formatError(error, 'News post could not be loaded.'), true);
@@ -1414,16 +1732,18 @@ async function openNewsForm(newsId = null, { persistDraft = true } = {}) {
   state.existingNewsGallery = galleryResult.data || [];
   elements.newsFormTitle.textContent = 'Edit News Post';
   document.getElementById('news-id').value = post.id;
-  elements.newsTitle.value = post.title;
   elements.newsSlug.value = post.slug;
   elements.newsDate.value = post.news_date;
-  elements.newsSummary.value = post.short_summary || '';
-  document.getElementById('news-body-editor').innerHTML = sanitizeRichText(post.body_html || '');
+  setTranslations('news', translationsResult.data, {
+    title: post.title,
+    short_summary: post.short_summary || '',
+    body_html: post.body_html || '',
+    status: post.status,
+  });
+  applyCurrentTranslation('news');
   elements.newsTags.value = (tagsResult.data || []).map((row) => row.tags?.name).filter(Boolean).join(', ');
   populateNewsProjects((projectsResult.data || []).map((row) => row.project_id));
   populateGameSelector(elements.newsGames, 'game_ids', (gamesResult.data || []).map((row) => row.game_id));
-  elements.newsStatusNote.textContent = `Current status: ${post.status}. Choose an action below.`;
-  updateNewsCounters();
 
   try {
     const urls = await Promise.all([
@@ -1457,11 +1777,23 @@ async function restoreNewsDraft() {
     await clearNewsDraft();
     return false;
   }
-  elements.newsTitle.value = draft.title || '';
   elements.newsSlug.value = draft.slug || '';
   elements.newsDate.value = draft.newsDate || localDateValue();
-  elements.newsSummary.value = draft.shortSummary || '';
-  document.getElementById('news-body-editor').innerHTML = sanitizeRichText(draft.bodyHtml || '');
+  if (draft.translations) {
+    state.translations.news = draft.translations;
+    ADMIN_LOCALES.forEach((locale) => {
+      if (!state.translations.news[locale]) state.translations.news[locale] = blankTranslation('news');
+    });
+    state.formLocales.news = ADMIN_LOCALES.includes(draft.locale) ? draft.locale : 'en';
+  } else {
+    state.translations.news.en = {
+      ...state.translations.news.en,
+      title: draft.title || '',
+      short_summary: draft.shortSummary || '',
+      body_html: draft.bodyHtml || '',
+    };
+  }
+  applyCurrentTranslation('news');
   elements.newsTags.value = draft.tags || '';
   populateNewsProjects(Array.isArray(draft.projectIds) ? draft.projectIds : []);
   populateGameSelector(elements.newsGames, 'game_ids', Array.isArray(draft.gameIds) ? draft.gameIds : []);
@@ -1487,8 +1819,9 @@ async function saveNewsTags(newsId, tagValues) {
   const { data: tags, error: tagError } = await supabase
     .from('tags')
     .upsert(tagValues, { onConflict: 'slug' })
-    .select('id');
+    .select('id,name');
   if (tagError) throw tagError;
+  await ensureEnglishTagTranslations(tags);
   const { error: joinError } = await supabase
     .from('news_tags')
     .insert(tags.map((tag) => ({ news_id: newsId, tag_id: tag.id })));
@@ -1517,21 +1850,24 @@ async function saveNews(event) {
   const existingId = String(formData.get('id') || '');
   const newsId = existingId || crypto.randomUUID();
   const oldCoverPath = state.currentNews?.cover_image_path || '';
+  captureCurrentTranslation('news');
+  state.translations.news[state.formLocales.news].status = requestedStatus;
+  const english = state.translations.news.en;
   const values = {
     id: newsId,
-    title: String(formData.get('title') || '').trim(),
+    title: String(english.title || '').trim(),
     slug: slugify(String(formData.get('slug') || '')),
     news_date: String(formData.get('news_date') || ''),
     cover_image_path: state.removeNewsCover && !state.pendingNewsCover ? null : oldCoverPath || null,
-    short_summary: String(formData.get('short_summary') || '').trim(),
-    body_html: sanitizeRichText(document.getElementById('news-body-editor').innerHTML),
-    status: requestedStatus,
+    short_summary: String(english.short_summary || '').trim(),
+    body_html: sanitizeRichText(english.body_html || ''),
+    status: anyPublishedTranslation('news') ? 'published' : 'draft',
   };
   elements.newsSlug.value = values.slug;
 
   try {
     if (!values.title || !values.slug || !values.news_date) {
-      throw new Error('Title, slug, and date are required.');
+      throw new Error('An English title, slug, and date are required.');
     }
     const saveResult = existingId
       ? await supabase.from('news_posts').update(values).eq('id', newsId).select().single()
@@ -1539,6 +1875,7 @@ async function saveNews(event) {
     if (saveResult.error) throw saveResult.error;
     state.currentNews = saveResult.data;
     document.getElementById('news-id').value = newsId;
+    await saveTranslations('news', newsId);
 
     await saveNewsTags(newsId, normalizedTags(String(formData.get('tags') || '')));
     await saveNewsProjects(newsId, formData.getAll('project_ids').map(String));
@@ -1593,7 +1930,7 @@ async function saveNews(event) {
     await clearNewsDraft();
     resetNewsMediaState();
     showOnly('dashboard');
-    await loadDashboard(requestedStatus === 'published' ? 'News post published.' : 'News post saved as Draft.');
+    await loadDashboard(requestedStatus === 'published' ? 'News translation published.' : 'News translation saved as Draft.');
   } catch (error) {
     await persistNewsDraft();
     setMessage(elements.newsFormMessage, formatError(error, 'News post could not be saved.'), true);
@@ -1741,6 +2078,13 @@ elements.groupForm.addEventListener('submit', saveGroup);
 elements.gameForm.addEventListener('submit', saveGame);
 elements.projectForm.addEventListener('submit', saveProject);
 elements.newsForm.addEventListener('submit', saveNews);
+elements.tagForm.addEventListener('submit', saveTag);
+document.querySelectorAll('[data-language-tabs]').forEach((tabs) => {
+  tabs.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-form-locale]');
+    if (button) switchFormLocale(tabs.dataset.languageTabs, button.dataset.formLocale);
+  });
+});
 elements.projectForm.addEventListener('input', scheduleProjectDraftSave);
 elements.newsForm.addEventListener('input', scheduleNewsDraftSave);
 elements.groupDescription.addEventListener('input', () => {
@@ -1748,7 +2092,7 @@ elements.groupDescription.addEventListener('input', () => {
 });
 elements.projectSummary.addEventListener('input', updateProjectCounters);
 elements.projectTitle.addEventListener('input', () => {
-  if (!state.slugManuallyEdited) elements.projectSlug.value = slugify(elements.projectTitle.value);
+  if (state.formLocales.project === 'en' && !state.slugManuallyEdited) elements.projectSlug.value = slugify(elements.projectTitle.value);
 });
 elements.projectSlug.addEventListener('input', () => {
   state.slugManuallyEdited = true;
@@ -1765,7 +2109,7 @@ elements.projectSlug.addEventListener('blur', () => {
 });
 elements.newsSummary.addEventListener('input', updateNewsCounters);
 elements.newsTitle.addEventListener('input', () => {
-  if (!state.newsSlugManuallyEdited) elements.newsSlug.value = slugify(elements.newsTitle.value);
+  if (state.formLocales.news === 'en' && !state.newsSlugManuallyEdited) elements.newsSlug.value = slugify(elements.newsTitle.value);
 });
 elements.newsSlug.addEventListener('input', () => {
   state.newsSlugManuallyEdited = true;
@@ -1781,7 +2125,7 @@ elements.newsSlug.addEventListener('blur', () => {
   elements.newsSlug.value = slugify(elements.newsSlug.value);
 });
 elements.gameTitle.addEventListener('input', () => {
-  if (!state.gameSlugManuallyEdited) elements.gameSlug.value = slugify(elements.gameTitle.value);
+  if (state.formLocales.game === 'en' && !state.gameSlugManuallyEdited) elements.gameSlug.value = slugify(elements.gameTitle.value);
 });
 elements.gameSlug.addEventListener('input', () => {
   state.gameSlugManuallyEdited = true;
