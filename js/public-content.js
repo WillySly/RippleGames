@@ -1,7 +1,7 @@
 const PROJECT_BUCKET = 'project-images';
 const NEWS_BUCKET = 'news-images';
 const GAME_BUCKET = 'game-images';
-const CACHE_PREFIX = 'ripplegames-public-content-v5:';
+const CACHE_PREFIX = 'ripplegames-public-content-v6:';
 const CONFIG_CACHE_KEY = 'ripplegames-public-content-v2:config';
 const CONTENT_CACHE_MAX_AGE = 30 * 60 * 1000;
 const CONFIG_CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
@@ -40,7 +40,7 @@ function selectedTranslation(rows, fallbackToEnglish = false) {
 
 function localizedTags(rows = []) {
   return rows.map((row) => {
-    const translation = selectedTranslation(row.tags?.tag_translations);
+    const translation = selectedTranslation(row.tags?.tag_translations, true);
     if (!translation) return null;
     const { tag_translations: unusedTranslations, ...tag } = row.tags;
     return { ...row, tags: { ...tag, name: translation.name } };
@@ -61,7 +61,7 @@ function localizedGroup(group) {
 
 function localizedGame(game) {
   if (!game) return null;
-  const translation = selectedTranslation(game.game_translations);
+  const translation = selectedTranslation(game.game_translations, true);
   if (!translation) return null;
   const { game_translations: unusedTranslations, ...baseGame } = game;
   return {
@@ -500,7 +500,6 @@ async function renderGames(config, cachedData = null) {
     games = await queryTable(config, 'games', {
       select: 'id,slug,cover_image_path,playable_url,is_active,game_translations!inner(title,locale,status),game_tags(tags(tag_translations(name,locale,status)))',
       is_active: 'eq.true',
-      'game_translations.locale': `eq.${CONTENT_LOCALE}`,
       'game_translations.status': 'eq.published',
     });
     games = games.map(localizedGame).filter(Boolean).map((game) => ({
@@ -842,7 +841,6 @@ async function renderSearch(config, cachedData = null) {
       queryTable(config, 'games', {
         select: 'id,slug,cover_image_path,playable_url,is_active,game_translations!inner(title,locale,status),game_tags(tags(tag_translations(name,locale,status)))',
         is_active: 'eq.true',
-        'game_translations.locale': `eq.${CONTENT_LOCALE}`,
         'game_translations.status': 'eq.published',
       }),
     ]);
