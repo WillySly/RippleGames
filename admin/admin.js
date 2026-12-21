@@ -60,6 +60,8 @@ const elements = {
   websitePublish: document.getElementById('website-publish'),
   websiteUnpublish: document.getElementById('website-unpublish'),
   websiteDiscardLocal: document.getElementById('website-discard-local'),
+  websitePublishConfirm: document.getElementById('website-publish-confirm'),
+  websitePublishConfirmMessage: document.getElementById('website-publish-confirm-message'),
   groupList: document.getElementById('group-list'),
   groupCount: document.getElementById('group-count'),
   projectList: document.getElementById('project-list'),
@@ -1036,13 +1038,24 @@ function validateWebsiteContent(content) {
   });
 }
 
+function confirmWebsitePublish(section) {
+  elements.websitePublishConfirmMessage.textContent = `Publish the ${state.currentWebsiteLocale.toUpperCase()} changes to “${section.label}”?`;
+  elements.websitePublishConfirm.returnValue = '';
+  elements.websitePublishConfirm.showModal();
+  return new Promise((resolve) => {
+    elements.websitePublishConfirm.addEventListener('close', () => {
+      resolve(elements.websitePublishConfirm.returnValue === 'confirm');
+    }, { once: true });
+  });
+}
+
 async function saveWebsiteContent({ publish = false } = {}) {
   const section = currentWebsiteSection();
   if (!section) return;
   const content = captureWebsiteContent();
   if (publish) {
     validateWebsiteContent(content);
-    if (!window.confirm(`Publish the ${state.currentWebsiteLocale.toUpperCase()} changes to “${section.label}”?`)) return;
+    if (!await confirmWebsitePublish(section)) return;
   }
   const buttons = elements.websiteForm.querySelectorAll('button');
   buttons.forEach((button) => { button.disabled = true; });

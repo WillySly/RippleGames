@@ -75,6 +75,10 @@ h3 { margin-bottom: 5px; font-size: 1rem; }
 .website-content-field { margin-bottom: 18px; }
 .website-content-field > label { display: block; margin-bottom: 7px; }
 .website-content-field .rich-content { min-height: 140px; }
+.admin-confirm-dialog { width: min(92vw, 430px); padding: 0; border: 0; border-radius: 10px; box-shadow: 0 20px 65px rgba(0, 0, 0, 0.3); }
+.admin-confirm-dialog::backdrop { background: rgba(0, 0, 0, 0.52); }
+.admin-confirm-dialog form { padding: 28px; }
+.admin-confirm-dialog p { color: #555; }
 .primary-actions { margin: 12px 0 34px; padding-bottom: 28px; border-bottom: 1px solid #ddd; }
 form { display: grid; gap: 10px; }
 label { margin-top: 8px; font-weight: 650; }
