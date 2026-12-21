@@ -50,7 +50,7 @@ from (
       {"key":"viewAll","translationKey":"home.viewAllNews","label":"View-all link","type":"text","required":true,"maxLength":120}
     ]$json$, 40),
     ('home', 'about', 'About Us', $json$[
-      {"key":"heading","translationKey":"common.aboutUs","label":"Heading","type":"text","required":true,"maxLength":120},
+      {"key":"heading","translationKey":"home.aboutHeading","label":"Heading","type":"text","required":true,"maxLength":120},
       {"key":"opening","translationKey":"home.aboutOpening","label":"Opening","type":"textarea","required":true,"maxLength":700},
       {"key":"body","translationKey":"home.aboutBody","label":"Main text","type":"textarea","required":true,"maxLength":1800},
       {"key":"approach","translationKey":"home.aboutApproach","label":"Approach","type":"textarea","required":true,"maxLength":700},

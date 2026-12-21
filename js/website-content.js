@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const CONTENT_CACHE_PREFIX = 'ripplegames-website-content-v1:';
+  const CONTENT_CACHE_PREFIX = 'ripplegames-website-content-v2:';
   const CONFIG_CACHE_KEY = 'ripplegames-public-content-v2:config';
   const CONFIG_CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
 
