@@ -79,6 +79,7 @@ h3 { margin-bottom: 5px; font-size: 1rem; }
 .admin-confirm-dialog::backdrop { background: rgba(0, 0, 0, 0.52); }
 .admin-confirm-dialog form { padding: 28px; }
 .admin-confirm-dialog p { color: #555; }
+.admin-confirm-dialog__actions { justify-content: flex-end; }
 .primary-actions { margin: 12px 0 34px; padding-bottom: 28px; border-bottom: 1px solid #ddd; }
 form { display: grid; gap: 10px; }
 label { margin-top: 8px; font-weight: 650; }
