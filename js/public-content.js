@@ -215,6 +215,7 @@ function richTextNode(html) {
 }
 
 async function loadConfig() {
+  if (window.RipplePublicConfigPromise) return window.RipplePublicConfigPromise;
   let config = readCache(CONFIG_CACHE_KEY, CONFIG_CACHE_MAX_AGE);
   if (!config) {
     const response = await fetch('/api/admin-config', {

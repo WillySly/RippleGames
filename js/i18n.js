@@ -227,6 +227,11 @@
     addLanguageSwitcher();
   }
 
+  function refresh() {
+    applyTranslations();
+    applyMetadata();
+  }
+
   const locale = localeFromLocation();
   window.RippleI18n = {
     defaultLocale: DEFAULT_LOCALE,
@@ -236,6 +241,7 @@
     localizePath,
     localeUrl,
     applyTranslations,
+    refresh,
     t(key, fallback = '') {
       const value = String(key || '').split('.').reduce((current, part) => current?.[part], messages[locale]);
       return typeof value === 'string' ? value : fallback || key;

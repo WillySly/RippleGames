@@ -40,7 +40,7 @@ from (
       {"key":"linkLabel","translationKey":"home.seeWhatWeDo","label":"Link label","type":"text","required":true,"maxLength":120}
     ]$json$, 20),
     ('home', 'featured-game', 'Featured game', $json$[
-      {"key":"title","label":"Game title","type":"text","required":true,"maxLength":160},
+      {"key":"title","translationKey":"home.featuredTitle","label":"Game title","type":"text","required":true,"maxLength":160},
       {"key":"description","translationKey":"home.featuredDescription","label":"Description","type":"textarea","required":true,"maxLength":600},
       {"key":"playLabel","translationKey":"home.play","label":"Play button label","type":"text","required":true,"maxLength":80}
     ]$json$, 30),
@@ -58,9 +58,9 @@ from (
     ]$json$, 50),
     ('home', 'team', 'Team', $json$[
       {"key":"heading","translationKey":"home.meetTeam","label":"Heading","type":"text","required":true,"maxLength":120},
-      {"key":"mariaName","label":"Maria’s name","type":"text","required":true,"maxLength":160},
+      {"key":"mariaName","translationKey":"home.mariaName","label":"Maria’s name","type":"text","required":true,"maxLength":160},
       {"key":"mariaRole","translationKey":"home.mariaRole","label":"Maria’s role","type":"text","required":true,"maxLength":240},
-      {"key":"ziziName","label":"Zizi’s name","type":"text","required":true,"maxLength":160},
+      {"key":"ziziName","translationKey":"home.ziziName","label":"Zizi’s name","type":"text","required":true,"maxLength":160},
       {"key":"ziziRole","translationKey":"home.ziziRole","label":"Zizi’s role","type":"text","required":true,"maxLength":240}
     ]$json$, 60),
 
