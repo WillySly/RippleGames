@@ -10,6 +10,14 @@ const DRAFT_STORE = 'project-drafts';
 const NEWS_DRAFT_STORE = 'news-drafts';
 const ACTIVE_DRAFT_KEY = 'ripplegames-admin-active-draft';
 const ACTIVE_ADMIN_TAB_KEY = 'ripplegames-admin-active-tab';
+const WEBSITE_DRAFT_PREFIX = 'ripplegames-website-draft';
+const WEBSITE_SELECTION_KEY = 'ripplegames-website-selection';
+let savedWebsiteSelection = {};
+try {
+  savedWebsiteSelection = JSON.parse(window.localStorage.getItem(WEBSITE_SELECTION_KEY)) || {};
+} catch {
+  savedWebsiteSelection = {};
+}
 
 const views = {
   loading: document.getElementById('loading-view'),
@@ -37,6 +45,21 @@ const elements = {
   teamAddForm: document.getElementById('team-add-form'),
   teamMessage: document.getElementById('team-message'),
   teamList: document.getElementById('team-list'),
+  websiteMessage: document.getElementById('website-content-message'),
+  websitePageSelect: document.getElementById('website-page-select'),
+  websiteSectionList: document.getElementById('website-section-list'),
+  websiteEditorEmpty: document.getElementById('website-editor-empty'),
+  websiteForm: document.getElementById('website-content-form'),
+  websiteEditorPage: document.getElementById('website-editor-page'),
+  websiteEditorTitle: document.getElementById('website-editor-title'),
+  websiteEditorStatus: document.getElementById('website-editor-status'),
+  websiteLanguageTabs: document.getElementById('website-language-tabs'),
+  websiteFields: document.getElementById('website-content-fields'),
+  websiteTimestamps: document.getElementById('website-content-timestamps'),
+  websiteSaveDraft: document.getElementById('website-save-draft'),
+  websitePublish: document.getElementById('website-publish'),
+  websiteUnpublish: document.getElementById('website-unpublish'),
+  websiteDiscardLocal: document.getElementById('website-discard-local'),
   groupList: document.getElementById('group-list'),
   groupCount: document.getElementById('group-count'),
   projectList: document.getElementById('project-list'),
@@ -152,6 +175,13 @@ const state = {
   currentRole: '',
   teamUsers: [],
   activeAdminTab: window.localStorage.getItem(ACTIVE_ADMIN_TAB_KEY) || 'content',
+  websitePages: [],
+  websiteSections: [],
+  websiteLocalizations: [],
+  currentWebsitePageId: savedWebsiteSelection.pageId || '',
+  currentWebsiteSectionId: savedWebsiteSelection.sectionId || '',
+  currentWebsiteLocale: ['en', 'ka'].includes(savedWebsiteSelection.locale) ? savedWebsiteSelection.locale : 'en',
+  websiteLoaded: false,
 };
 
 let supabase;
@@ -200,6 +230,7 @@ async function setAdminTab(tabName) {
     panel.hidden = panel.dataset.adminPanel !== tabName;
   });
   if (tabName === 'team') await loadTeamUsers();
+  if (tabName === 'website') await loadWebsiteContent();
 }
 
 function applyRoleUi() {
@@ -210,6 +241,8 @@ function applyRoleUi() {
   if (teamTab) teamTab.hidden = !isOwner();
   document.querySelectorAll('[data-project-status="published"], [data-news-status="published"], [data-game-active="true"]')
     .forEach((button) => { button.hidden = !publishAllowed; });
+  elements.websitePublish.hidden = !publishAllowed;
+  elements.websiteUnpublish.hidden = !publishAllowed || !currentWebsiteLocalization()?.published_content;
   elements.saveGroupButton.textContent = publishAllowed ? 'Save Project Group' : 'Save Project Group Draft';
   elements.saveTagButton.textContent = publishAllowed ? 'Save Tag Translation' : 'Save Tag Draft';
   if (!isOwner() && state.activeAdminTab === 'team') setAdminTab('content');
@@ -639,6 +672,7 @@ async function handleSession(session) {
     return;
   }
 
+  if (state.authorizedUserId !== session.user.id) state.websiteLoaded = false;
   state.authorizedUserId = session.user.id;
   state.currentRole = data.role;
   elements.adminUser.textContent = session.user.email || 'Authenticated administrator';
@@ -789,6 +823,265 @@ async function loadTeamUsers(successMessage = '') {
   state.teamUsers = data || [];
   renderTeamUsers();
   setMessage(elements.teamMessage, successMessage);
+}
+
+function currentWebsitePage() {
+  return state.websitePages.find((page) => page.id === state.currentWebsitePageId) || null;
+}
+
+function currentWebsiteSection() {
+  return state.websiteSections.find((section) => section.id === state.currentWebsiteSectionId) || null;
+}
+
+function currentWebsiteLocalization() {
+  return state.websiteLocalizations.find((localization) =>
+    localization.section_id === state.currentWebsiteSectionId
+    && localization.locale === state.currentWebsiteLocale) || null;
+}
+
+function websiteLocalDraftKey() {
+  return [WEBSITE_DRAFT_PREFIX, state.authorizedUserId, state.currentWebsiteSectionId, state.currentWebsiteLocale].join(':');
+}
+
+function rememberWebsiteSelection() {
+  window.localStorage.setItem(WEBSITE_SELECTION_KEY, JSON.stringify({
+    pageId: state.currentWebsitePageId,
+    sectionId: state.currentWebsiteSectionId,
+    locale: state.currentWebsiteLocale,
+  }));
+}
+
+function readWebsiteLocalDraft() {
+  if (!state.currentWebsiteSectionId || !state.authorizedUserId) return null;
+  try {
+    const value = JSON.parse(window.localStorage.getItem(websiteLocalDraftKey()));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function websiteContentMatches(left = {}, right = {}, fields = []) {
+  return fields.every((field) => String(left?.[field.key] || '') === String(right?.[field.key] || ''));
+}
+
+function formatAdminTimestamp(value) {
+  if (!value) return 'Never';
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+}
+
+function captureWebsiteContent() {
+  const content = {};
+  elements.websiteFields.querySelectorAll('[data-website-field]').forEach((field) => {
+    content[field.dataset.websiteField] = field.dataset.fieldType === 'richtext'
+      ? sanitizeRichText(field.innerHTML)
+      : field.value;
+  });
+  return content;
+}
+
+function persistWebsiteLocalDraft() {
+  if (!state.currentWebsiteSectionId) return;
+  window.localStorage.setItem(websiteLocalDraftKey(), JSON.stringify(captureWebsiteContent()));
+  elements.websiteEditorStatus.textContent = 'Unsaved changes';
+  elements.websiteEditorStatus.className = 'status-badge';
+  elements.websiteDiscardLocal.hidden = false;
+}
+
+function createWebsiteField(definition, value) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'website-content-field';
+  const id = `website-field-${state.currentWebsiteSectionId}-${definition.key}`;
+  const label = document.createElement('label');
+  label.htmlFor = id;
+  label.textContent = `${definition.label}${definition.required ? ' (required to publish)' : ''}`;
+  wrapper.append(label);
+
+  let control;
+  if (definition.type === 'richtext') {
+    const richEditor = document.createElement('div');
+    richEditor.className = 'rich-editor';
+    richEditor.dataset.editor = id;
+    const toolbar = document.createElement('div');
+    toolbar.className = 'rich-toolbar';
+    control = document.createElement('div');
+    control.className = 'rich-content';
+    control.id = id;
+    control.contentEditable = 'true';
+    control.innerHTML = sanitizeRichText(value || '');
+    richEditor.append(toolbar, control);
+    wrapper.append(richEditor);
+  } else if (definition.type === 'textarea') {
+    control = document.createElement('textarea');
+    control.id = id;
+    control.rows = 5;
+    control.value = value || '';
+    wrapper.append(control);
+  } else {
+    control = document.createElement('input');
+    control.id = id;
+    control.type = 'text';
+    control.value = value || '';
+    wrapper.append(control);
+  }
+  control.dataset.websiteField = definition.key;
+  control.dataset.fieldType = definition.type || 'text';
+  if (definition.maxLength && definition.type !== 'richtext') control.maxLength = definition.maxLength;
+  if (definition.maxLength) {
+    const help = document.createElement('p');
+    help.className = 'field-help';
+    help.textContent = `Maximum ${definition.maxLength} characters.`;
+    wrapper.append(help);
+  }
+  return wrapper;
+}
+
+function renderWebsiteEditor() {
+  const page = currentWebsitePage();
+  const section = currentWebsiteSection();
+  elements.websiteEditorEmpty.hidden = Boolean(section);
+  elements.websiteForm.hidden = !section;
+  if (!section) return;
+  rememberWebsiteSelection();
+
+  const localization = currentWebsiteLocalization();
+  const localDraft = readWebsiteLocalDraft();
+  const content = localDraft || localization?.draft_content || {};
+  const fields = Array.isArray(section.field_definitions) ? section.field_definitions : [];
+  const published = Boolean(localization?.published_content);
+  const draftChanged = Boolean(localization)
+    && !websiteContentMatches(localization.draft_content, localization.published_content || {}, fields);
+
+  elements.websiteEditorPage.textContent = `${page?.label || ''} · ${state.currentWebsiteLocale.toUpperCase()}`;
+  elements.websiteEditorTitle.textContent = section.label;
+  elements.websiteEditorStatus.textContent = localDraft
+    ? 'Unsaved changes'
+    : published && !draftChanged ? 'Published' : localization ? 'Draft' : 'Not started';
+  elements.websiteEditorStatus.className = `status-badge${published && !draftChanged && !localDraft ? ' status-badge--published' : ''}`;
+  elements.websiteFields.replaceChildren(...fields.map((field) => createWebsiteField(field, content[field.key])));
+  setupRichEditors(elements.websiteFields);
+  elements.websiteLanguageTabs.querySelectorAll('[data-website-locale]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.websiteLocale === state.currentWebsiteLocale));
+  });
+  elements.websiteTimestamps.textContent = `Draft saved: ${formatAdminTimestamp(localization?.draft_updated_at)} · Published: ${formatAdminTimestamp(localization?.published_at)}`;
+  elements.websiteDiscardLocal.hidden = !localDraft;
+  elements.websitePublish.hidden = !canPublishContent();
+  elements.websiteUnpublish.hidden = !canPublishContent() || !published;
+}
+
+function renderWebsiteNavigation() {
+  elements.websitePageSelect.replaceChildren(...state.websitePages.map((page) => {
+    const option = document.createElement('option');
+    option.value = page.id;
+    option.textContent = page.label;
+    option.selected = page.id === state.currentWebsitePageId;
+    return option;
+  }));
+
+  const sections = state.websiteSections.filter((section) => section.page_id === state.currentWebsitePageId);
+  elements.websiteSectionList.replaceChildren(...sections.map((section) => {
+    const button = createButton(section.label, 'website-section-button', () => {
+      state.currentWebsiteSectionId = section.id;
+      renderWebsiteNavigation();
+      renderWebsiteEditor();
+    });
+    button.setAttribute('aria-current', String(section.id === state.currentWebsiteSectionId));
+    return button;
+  }));
+}
+
+async function loadWebsiteContent(successMessage = '', force = false) {
+  if (state.websiteLoaded && !force) return;
+  setMessage(elements.websiteMessage, 'Loading website content…');
+  const [pagesResult, sectionsResult, localizationsResult] = await Promise.all([
+    supabase.from('website_pages').select('*').eq('is_active', true).order('sort_order').order('page_key'),
+    supabase.from('website_sections').select('*').eq('is_active', true).order('sort_order').order('section_key'),
+    supabase.from('website_section_localizations').select('*'),
+  ]);
+  const error = pagesResult.error || sectionsResult.error || localizationsResult.error;
+  if (error) {
+    setMessage(elements.websiteMessage, formatError(error, 'Website content could not be loaded.'), true);
+    return;
+  }
+
+  state.websitePages = pagesResult.data || [];
+  state.websiteSections = sectionsResult.data || [];
+  state.websiteLocalizations = localizationsResult.data || [];
+  state.websiteLoaded = true;
+  if (!state.websitePages.some((page) => page.id === state.currentWebsitePageId)) {
+    state.currentWebsitePageId = state.websitePages[0]?.id || '';
+  }
+  const pageSections = state.websiteSections.filter((section) => section.page_id === state.currentWebsitePageId);
+  if (!pageSections.some((section) => section.id === state.currentWebsiteSectionId)) {
+    state.currentWebsiteSectionId = pageSections[0]?.id || '';
+  }
+  renderWebsiteNavigation();
+  renderWebsiteEditor();
+  setMessage(elements.websiteMessage, successMessage || (state.websitePages.length ? '' : 'No website pages have been configured yet.'));
+}
+
+function validateWebsiteContent(content) {
+  const section = currentWebsiteSection();
+  const fields = section?.field_definitions || [];
+  fields.forEach((field) => {
+    const rawValue = String(content[field.key] || '');
+    const textValue = field.type === 'richtext'
+      ? new DOMParser().parseFromString(rawValue, 'text/html').body.textContent.trim()
+      : rawValue.trim();
+    if (field.required && !textValue) throw new Error(`${field.label} is required before publishing.`);
+    if (field.maxLength && rawValue.length > field.maxLength) {
+      throw new Error(`${field.label} must be ${field.maxLength} characters or fewer.`);
+    }
+  });
+}
+
+async function saveWebsiteContent({ publish = false } = {}) {
+  const section = currentWebsiteSection();
+  if (!section) return;
+  const content = captureWebsiteContent();
+  if (publish) validateWebsiteContent(content);
+  const buttons = elements.websiteForm.querySelectorAll('button');
+  buttons.forEach((button) => { button.disabled = true; });
+  setMessage(elements.websiteMessage, publish ? 'Publishing section…' : 'Saving draft…');
+  try {
+    const { error: saveError } = await supabase.rpc('save_website_section_draft', {
+      target_section_id: section.id,
+      target_locale: state.currentWebsiteLocale,
+      target_content: content,
+    });
+    if (saveError) throw saveError;
+    if (publish) {
+      const { error: publishError } = await supabase.rpc('publish_website_section', {
+        target_section_id: section.id,
+        target_locale: state.currentWebsiteLocale,
+      });
+      if (publishError) throw publishError;
+    }
+    window.localStorage.removeItem(websiteLocalDraftKey());
+    state.websiteLoaded = false;
+    await loadWebsiteContent(publish ? 'Section published.' : 'Draft saved.', true);
+  } catch (error) {
+    persistWebsiteLocalDraft();
+    setMessage(elements.websiteMessage, formatError(error, publish ? 'Section could not be published.' : 'Draft could not be saved.'), true);
+  } finally {
+    buttons.forEach((button) => { button.disabled = false; });
+  }
+}
+
+async function unpublishWebsiteContent() {
+  const section = currentWebsiteSection();
+  if (!section || !window.confirm(`Unpublish the ${state.currentWebsiteLocale.toUpperCase()} version of “${section.label}”?`)) return;
+  setMessage(elements.websiteMessage, 'Unpublishing section…');
+  const { error } = await supabase.rpc('unpublish_website_section', {
+    target_section_id: section.id,
+    target_locale: state.currentWebsiteLocale,
+  });
+  if (error) {
+    setMessage(elements.websiteMessage, formatError(error, 'Section could not be unpublished.'), true);
+    return;
+  }
+  state.websiteLoaded = false;
+  await loadWebsiteContent('Section unpublished.', true);
 }
 
 function renderGroups() {
@@ -2195,9 +2488,10 @@ function sanitizeRichText(html) {
   return template.innerHTML.trim();
 }
 
-function setupRichEditors() {
+function setupRichEditors(root = document) {
   const template = document.getElementById('rich-toolbar-template');
-  document.querySelectorAll('.rich-editor').forEach((wrapper) => {
+  root.querySelectorAll('.rich-editor').forEach((wrapper) => {
+    if (wrapper.dataset.richEditorReady === 'true') return;
     const editor = document.getElementById(wrapper.dataset.editor);
     const toolbar = wrapper.querySelector('.rich-toolbar');
     toolbar.append(template.content.cloneNode(true));
@@ -2214,6 +2508,7 @@ function setupRichEditors() {
         document.execCommand(command, false);
       }
     });
+    wrapper.dataset.richEditorReady = 'true';
   });
 }
 
@@ -2253,6 +2548,31 @@ elements.loginForm.addEventListener('submit', async (event) => {
 elements.logoutButtons.forEach((button) => button.addEventListener('click', logout));
 elements.adminTabs.forEach((button) => {
   button.addEventListener('click', () => setAdminTab(button.dataset.adminTab));
+});
+elements.websitePageSelect.addEventListener('change', () => {
+  state.currentWebsitePageId = elements.websitePageSelect.value;
+  state.currentWebsiteSectionId = state.websiteSections.find((section) => section.page_id === state.currentWebsitePageId)?.id || '';
+  renderWebsiteNavigation();
+  renderWebsiteEditor();
+});
+elements.websiteLanguageTabs.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-website-locale]');
+  if (!button || button.dataset.websiteLocale === state.currentWebsiteLocale) return;
+  state.currentWebsiteLocale = button.dataset.websiteLocale;
+  renderWebsiteEditor();
+});
+elements.websiteForm.addEventListener('input', persistWebsiteLocalDraft);
+elements.websiteForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  saveWebsiteContent();
+});
+elements.websitePublish.addEventListener('click', () => saveWebsiteContent({ publish: true }));
+elements.websiteUnpublish.addEventListener('click', unpublishWebsiteContent);
+elements.websiteDiscardLocal.addEventListener('click', () => {
+  if (!window.confirm('Discard the unsaved changes for this language and section?')) return;
+  window.localStorage.removeItem(websiteLocalDraftKey());
+  renderWebsiteEditor();
+  setMessage(elements.websiteMessage, 'Unsaved changes discarded.');
 });
 elements.teamAddForm.addEventListener('submit', async (event) => {
   event.preventDefault();

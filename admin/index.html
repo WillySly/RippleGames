@@ -149,9 +149,50 @@
       </details>
       </div>
 
-      <section class="admin-panel-placeholder" data-admin-panel="website" hidden>
-        <h2>Website Content</h2>
-        <p>Page text editing will be added in the next implementation steps.</p>
+      <section data-admin-panel="website" hidden>
+        <div class="section-heading section-heading--static website-content-heading">
+          <div>
+            <h2>Website Content</h2>
+            <p>Edit structured page text without changing page layouts.</p>
+          </div>
+        </div>
+        <p class="admin-message" id="website-content-message" role="status" hidden></p>
+        <div class="website-content-layout">
+          <aside class="website-content-navigation">
+            <label for="website-page-select">Page</label>
+            <select id="website-page-select"></select>
+            <h3>Sections</h3>
+            <div class="website-section-list" id="website-section-list"></div>
+          </aside>
+          <div class="website-content-editor">
+            <div id="website-editor-empty">
+              <h3>Select a section</h3>
+              <p>Choose a page and section to edit its text.</p>
+            </div>
+            <form id="website-content-form" hidden>
+              <div class="website-editor-header">
+                <div>
+                  <p class="admin-eyebrow" id="website-editor-page"></p>
+                  <h2 id="website-editor-title"></h2>
+                </div>
+                <span class="status-badge" id="website-editor-status"></span>
+              </div>
+              <div class="language-tabs" id="website-language-tabs" aria-label="Website content language">
+                <span>Content language</span>
+                <button class="button-secondary button-small" type="button" data-website-locale="en">EN</button>
+                <button class="button-secondary button-small" type="button" data-website-locale="ka">KA</button>
+              </div>
+              <div id="website-content-fields"></div>
+              <p class="field-help" id="website-content-timestamps"></p>
+              <div class="form-actions">
+                <button type="submit" id="website-save-draft">Save Draft</button>
+                <button type="button" id="website-publish">Publish</button>
+                <button class="button-secondary" type="button" id="website-unpublish">Unpublish</button>
+                <button class="button-secondary" type="button" id="website-discard-local">Discard unsaved changes</button>
+              </div>
+            </form>
+          </div>
+        </div>
       </section>
 
       <section data-admin-panel="team" hidden>
