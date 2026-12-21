@@ -9,6 +9,7 @@ const DRAFT_DATABASE = 'ripplegames-admin';
 const DRAFT_STORE = 'project-drafts';
 const NEWS_DRAFT_STORE = 'news-drafts';
 const ACTIVE_DRAFT_KEY = 'ripplegames-admin-active-draft';
+const ACTIVE_ADMIN_TAB_KEY = 'ripplegames-admin-active-tab';
 
 const views = {
   loading: document.getElementById('loading-view'),
@@ -150,7 +151,7 @@ const state = {
   authorizedUserId: '',
   currentRole: '',
   teamUsers: [],
-  activeAdminTab: 'content',
+  activeAdminTab: window.localStorage.getItem(ACTIVE_ADMIN_TAB_KEY) || 'content',
 };
 
 let supabase;
@@ -186,8 +187,10 @@ function isOwner() {
 }
 
 async function setAdminTab(tabName) {
+  if (!['content', 'website', 'team'].includes(tabName)) tabName = 'content';
   if (tabName === 'team' && !isOwner()) tabName = 'content';
   state.activeAdminTab = tabName;
+  window.localStorage.setItem(ACTIVE_ADMIN_TAB_KEY, tabName);
   elements.adminTabs.forEach((tab) => {
     const active = tab.dataset.adminTab === tabName;
     tab.setAttribute('aria-selected', String(active));
@@ -646,7 +649,7 @@ async function handleSession(session) {
   const restoredDraft = await restoreAdminDraft();
   if (!restoredDraft) {
     showOnly('dashboard');
-    await setAdminTab('content');
+    await setAdminTab(state.activeAdminTab);
   }
 }
 

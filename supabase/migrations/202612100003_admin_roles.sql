@@ -56,18 +56,18 @@ security definer
 set search_path = ''
 as $$
 declare
-  current_role text;
+  admin_role_value text;
 begin
   if (select auth.uid()) is null then
     if tg_op = 'DELETE' then return old; end if;
     return new;
   end if;
 
-  current_role := private.admin_role();
-  if current_role is null then
+  admin_role_value := private.admin_role();
+  if admin_role_value is null then
     raise exception 'Administrator access is required.' using errcode = '42501';
   end if;
-  if current_role in ('owner', 'publisher') then
+  if admin_role_value in ('owner', 'publisher') then
     if tg_op = 'DELETE' then return old; end if;
     return new;
   end if;
