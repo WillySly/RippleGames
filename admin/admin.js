@@ -873,9 +873,13 @@ function formatAdminTimestamp(value) {
 function captureWebsiteContent() {
   const content = {};
   elements.websiteFields.querySelectorAll('[data-website-field]').forEach((field) => {
-    content[field.dataset.websiteField] = field.dataset.fieldType === 'richtext'
+    const value = field.dataset.fieldType === 'richtext'
       ? sanitizeRichText(field.innerHTML)
       : field.value;
+    const plainValue = field.dataset.fieldType === 'richtext'
+      ? new DOMParser().parseFromString(value, 'text/html').body.textContent.trim()
+      : value.trim();
+    if (plainValue) content[field.dataset.websiteField] = value;
   });
   return content;
 }
@@ -894,7 +898,7 @@ function createWebsiteField(definition, value) {
   const id = `website-field-${state.currentWebsiteSectionId}-${definition.key}`;
   const label = document.createElement('label');
   label.htmlFor = id;
-  label.textContent = `${definition.label}${definition.required ? ' (required to publish)' : ''}`;
+  label.textContent = definition.label;
   wrapper.append(label);
 
   let control;
@@ -1023,12 +1027,9 @@ async function loadWebsiteContent(successMessage = '', force = false) {
 function validateWebsiteContent(content) {
   const section = currentWebsiteSection();
   const fields = section?.field_definitions || [];
+  if (!Object.keys(content).length) throw new Error('Enter at least one value before publishing.');
   fields.forEach((field) => {
     const rawValue = String(content[field.key] || '');
-    const textValue = field.type === 'richtext'
-      ? new DOMParser().parseFromString(rawValue, 'text/html').body.textContent.trim()
-      : rawValue.trim();
-    if (field.required && !textValue) throw new Error(`${field.label} is required before publishing.`);
     if (field.maxLength && rawValue.length > field.maxLength) {
       throw new Error(`${field.label} must be ${field.maxLength} characters or fewer.`);
     }
@@ -1039,7 +1040,10 @@ async function saveWebsiteContent({ publish = false } = {}) {
   const section = currentWebsiteSection();
   if (!section) return;
   const content = captureWebsiteContent();
-  if (publish) validateWebsiteContent(content);
+  if (publish) {
+    validateWebsiteContent(content);
+    if (!window.confirm(`Publish the ${state.currentWebsiteLocale.toUpperCase()} changes to “${section.label}”?`)) return;
+  }
   const buttons = elements.websiteForm.querySelectorAll('button');
   buttons.forEach((button) => { button.disabled = true; });
   setMessage(elements.websiteMessage, publish ? 'Publishing section…' : 'Saving draft…');
