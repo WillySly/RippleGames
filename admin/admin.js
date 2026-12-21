@@ -30,6 +30,12 @@ const elements = {
   logoutButtons: document.querySelectorAll('[data-logout]'),
   dashboardMessage: document.getElementById('dashboard-message'),
   adminUser: document.getElementById('admin-user'),
+  adminRole: document.getElementById('admin-role'),
+  adminTabs: document.querySelectorAll('[data-admin-tab]'),
+  adminPanels: document.querySelectorAll('[data-admin-panel]'),
+  teamAddForm: document.getElementById('team-add-form'),
+  teamMessage: document.getElementById('team-message'),
+  teamList: document.getElementById('team-list'),
   groupList: document.getElementById('group-list'),
   groupCount: document.getElementById('group-count'),
   projectList: document.getElementById('project-list'),
@@ -142,6 +148,9 @@ const state = {
   translations: { group: {}, project: {}, news: {}, game: {}, tag: {} },
   sessionVersion: 0,
   authorizedUserId: '',
+  currentRole: '',
+  teamUsers: [],
+  activeAdminTab: 'content',
 };
 
 let supabase;
@@ -166,6 +175,41 @@ function formatError(error, fallback) {
   if (error?.code === '23505') return 'That slug is already in use. Choose a unique slug.';
   if (error?.code === '23503') return 'This Project Group cannot be deleted while it contains Projects.';
   return error?.message || fallback;
+}
+
+function canPublishContent() {
+  return state.currentRole === 'owner' || state.currentRole === 'publisher';
+}
+
+function isOwner() {
+  return state.currentRole === 'owner';
+}
+
+async function setAdminTab(tabName) {
+  if (tabName === 'team' && !isOwner()) tabName = 'content';
+  state.activeAdminTab = tabName;
+  elements.adminTabs.forEach((tab) => {
+    const active = tab.dataset.adminTab === tabName;
+    tab.setAttribute('aria-selected', String(active));
+    tab.classList.toggle('button-secondary', !active);
+  });
+  elements.adminPanels.forEach((panel) => {
+    panel.hidden = panel.dataset.adminPanel !== tabName;
+  });
+  if (tabName === 'team') await loadTeamUsers();
+}
+
+function applyRoleUi() {
+  const publishAllowed = canPublishContent();
+  elements.adminRole.textContent = state.currentRole || '';
+  elements.adminRole.hidden = !state.currentRole;
+  const teamTab = [...elements.adminTabs].find((tab) => tab.dataset.adminTab === 'team');
+  if (teamTab) teamTab.hidden = !isOwner();
+  document.querySelectorAll('[data-project-status="published"], [data-news-status="published"], [data-game-active="true"]')
+    .forEach((button) => { button.hidden = !publishAllowed; });
+  elements.saveGroupButton.textContent = publishAllowed ? 'Save Project Group' : 'Save Project Group Draft';
+  elements.saveTagButton.textContent = publishAllowed ? 'Save Tag Translation' : 'Save Tag Draft';
+  if (!isOwner() && state.activeAdminTab === 'team') setAdminTab('content');
 }
 
 function slugify(value) {
@@ -328,6 +372,7 @@ async function saveTranslations(kind, parentId) {
   const rows = ADMIN_LOCALES
     .map((locale) => ({ locale, translation: state.translations[kind][locale] }))
     .filter(({ translation }) => translation?._exists || hasTranslationContent(kind, translation))
+    .filter(({ translation }) => canPublishContent() || translation.status === 'draft')
     .map(({ locale, translation }) => ({
       [model.idColumn]: parentId,
       locale,
@@ -560,7 +605,9 @@ async function handleSession(session) {
 
   if (!session?.user) {
     state.authorizedUserId = '';
+    state.currentRole = '';
     elements.adminUser.textContent = '';
+    applyRoleUi();
     elements.loginForm.reset();
     showOnly('login');
     return;
@@ -571,7 +618,7 @@ async function handleSession(session) {
   if (!preserveOpenView) showOnly('loading');
   const { data, error } = await supabase
     .from('admin_users')
-    .select('user_id')
+    .select('user_id,role')
     .eq('user_id', session.user.id)
     .maybeSingle();
 
@@ -583,17 +630,24 @@ async function handleSession(session) {
   }
   if (!data) {
     state.authorizedUserId = '';
+    state.currentRole = '';
+    applyRoleUi();
     showOnly('unauthorized');
     return;
   }
 
   state.authorizedUserId = session.user.id;
+  state.currentRole = data.role;
   elements.adminUser.textContent = session.user.email || 'Authenticated administrator';
+  applyRoleUi();
   if (preserveOpenView) return;
 
   await loadDashboard();
   const restoredDraft = await restoreAdminDraft();
-  if (!restoredDraft) showOnly('dashboard');
+  if (!restoredDraft) {
+    showOnly('dashboard');
+    await setAdminTab('content');
+  }
 }
 
 async function initializeAdmin() {
@@ -654,7 +708,84 @@ async function loadDashboard(successMessage = '') {
   renderGames();
   renderProjects();
   renderNews();
+  applyRoleUi();
   setMessage(elements.dashboardMessage, successMessage);
+}
+
+function renderTeamUsers() {
+  elements.teamList.replaceChildren();
+  if (!state.teamUsers.length) {
+    elements.teamList.append(createEmptyRow('No team members have CMS access yet.', 3));
+    return;
+  }
+  state.teamUsers.forEach((admin) => {
+    const row = document.createElement('tr');
+    const emailCell = document.createElement('td');
+    emailCell.textContent = admin.email;
+
+    const roleCell = document.createElement('td');
+    const roleSelect = document.createElement('select');
+    roleSelect.setAttribute('aria-label', `Role for ${admin.email}`);
+    ['owner', 'publisher', 'editor'].forEach((role) => {
+      const option = document.createElement('option');
+      option.value = role;
+      option.textContent = role[0].toUpperCase() + role.slice(1);
+      option.selected = admin.role === role;
+      roleSelect.append(option);
+    });
+    roleSelect.addEventListener('change', async () => {
+      roleSelect.disabled = true;
+      setMessage(elements.teamMessage, 'Updating role…');
+      const { error } = await supabase.rpc('set_admin_user_role', {
+        target_user_id: admin.user_id,
+        target_role: roleSelect.value,
+      });
+      if (error) {
+        roleSelect.value = admin.role;
+        setMessage(elements.teamMessage, formatError(error, 'Role could not be updated.'), true);
+      } else if (admin.user_id === state.authorizedUserId) {
+        const { data } = await supabase.auth.getSession();
+        await handleSession(data.session);
+      } else {
+        await loadTeamUsers('Role updated.');
+      }
+      roleSelect.disabled = false;
+    });
+    roleCell.append(roleSelect);
+
+    const actionsCell = document.createElement('td');
+    const removeButton = createButton('Remove', 'button-danger button-small', async () => {
+      if (!window.confirm(`Remove admin access for ${admin.email}?`)) return;
+      removeButton.disabled = true;
+      setMessage(elements.teamMessage, 'Removing team member…');
+      const { error } = await supabase.rpc('remove_admin_user', { target_user_id: admin.user_id });
+      if (error) {
+        setMessage(elements.teamMessage, formatError(error, 'Team member could not be removed.'), true);
+        removeButton.disabled = false;
+      } else if (admin.user_id === state.authorizedUserId) {
+        const { data } = await supabase.auth.getSession();
+        await handleSession(data.session);
+      } else {
+        await loadTeamUsers('Team member removed.');
+      }
+    });
+    actionsCell.append(removeButton);
+    row.append(emailCell, roleCell, actionsCell);
+    elements.teamList.append(row);
+  });
+}
+
+async function loadTeamUsers(successMessage = '') {
+  if (!isOwner()) return;
+  setMessage(elements.teamMessage, 'Loading team…');
+  const { data, error } = await supabase.rpc('list_admin_users');
+  if (error) {
+    setMessage(elements.teamMessage, formatError(error, 'Team members could not be loaded.'), true);
+    return;
+  }
+  state.teamUsers = data || [];
+  renderTeamUsers();
+  setMessage(elements.teamMessage, successMessage);
 }
 
 function renderGroups() {
@@ -686,10 +817,8 @@ function renderGroups() {
 
     const actions = document.createElement('div');
     actions.className = 'row-actions';
-    actions.append(
-      createButton('Edit', 'button-secondary button-small', () => openGroupForm(group)),
-      createButton('Delete', 'button-danger button-small', () => deleteGroup(group)),
-    );
+    actions.append(createButton('Edit', 'button-secondary button-small', () => openGroupForm(group)));
+    if (canPublishContent()) actions.append(createButton('Delete', 'button-danger button-small', () => deleteGroup(group)));
     row.append(content, actions);
     elements.groupList.append(row);
   });
@@ -764,10 +893,8 @@ function renderGames() {
     const actionsCell = document.createElement('td');
     const actions = document.createElement('div');
     actions.className = 'row-actions';
-    actions.append(
-      createButton('Edit', 'button-secondary button-small', () => openGameForm(game.id)),
-      createButton('Delete', 'button-danger button-small', () => deleteGame(game)),
-    );
+    actions.append(createButton('Edit', 'button-secondary button-small', () => openGameForm(game.id)));
+    if (canPublishContent()) actions.append(createButton('Delete', 'button-danger button-small', () => deleteGame(game)));
     actionsCell.append(actions);
     row.append(titleCell, urlCell, statusCell, actionsCell);
     elements.gameList.append(row);
@@ -814,10 +941,8 @@ function renderProjects() {
     const actionsCell = document.createElement('td');
     const actions = document.createElement('div');
     actions.className = 'row-actions';
-    actions.append(
-      createButton('Edit', 'button-secondary button-small', () => openProjectForm(project.id)),
-      createButton('Delete', 'button-danger button-small', () => deleteProject(project)),
-    );
+    actions.append(createButton('Edit', 'button-secondary button-small', () => openProjectForm(project.id)));
+    if (canPublishContent()) actions.append(createButton('Delete', 'button-danger button-small', () => deleteProject(project)));
     actionsCell.append(actions);
     row.append(titleCell, groupCell, statusCell, actionsCell);
     elements.projectList.append(row);
@@ -867,10 +992,8 @@ function renderNews() {
     const actionsCell = document.createElement('td');
     const actions = document.createElement('div');
     actions.className = 'row-actions';
-    actions.append(
-      createButton('Edit', 'button-secondary button-small', () => openNewsForm(post.id)),
-      createButton('Delete', 'button-danger button-small', () => deleteNews(post)),
-    );
+    actions.append(createButton('Edit', 'button-secondary button-small', () => openNewsForm(post.id)));
+    if (canPublishContent()) actions.append(createButton('Delete', 'button-danger button-small', () => deleteNews(post)));
     actionsCell.append(actions);
     row.append(titleCell, dateCell, projectsCell, statusCell, actionsCell);
     elements.newsList.append(row);
@@ -916,7 +1039,7 @@ async function saveGroup(event) {
   const existingId = String(formData.get('id') || '');
   const id = existingId || crypto.randomUUID();
   captureCurrentTranslation('group');
-  state.translations.group[state.formLocales.group].status = 'published';
+  state.translations.group[state.formLocales.group].status = canPublishContent() ? 'published' : 'draft';
   const english = state.translations.group.en;
   const values = {
     id,
@@ -980,7 +1103,7 @@ async function saveTag(event) {
   elements.saveTagButton.disabled = true;
   const tagId = document.getElementById('tag-id').value;
   captureCurrentTranslation('tag');
-  state.translations.tag[state.formLocales.tag].status = 'published';
+  state.translations.tag[state.formLocales.tag].status = canPublishContent() ? 'published' : 'draft';
   const english = state.translations.tag.en;
   try {
     if (!tagId || !String(english.name || '').trim()) throw new Error('An English tag name is required.');
@@ -2125,6 +2248,27 @@ elements.loginForm.addEventListener('submit', async (event) => {
 });
 
 elements.logoutButtons.forEach((button) => button.addEventListener('click', logout));
+elements.adminTabs.forEach((button) => {
+  button.addEventListener('click', () => setAdminTab(button.dataset.adminTab));
+});
+elements.teamAddForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submitButton = elements.teamAddForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  setMessage(elements.teamMessage, 'Adding team member…');
+  const formData = new FormData(elements.teamAddForm);
+  const { error } = await supabase.rpc('grant_admin_user', {
+    target_email: String(formData.get('email') || '').trim(),
+    target_role: String(formData.get('role') || 'editor'),
+  });
+  if (error) {
+    setMessage(elements.teamMessage, formatError(error, 'Team member could not be added.'), true);
+  } else {
+    elements.teamAddForm.reset();
+    await loadTeamUsers('Team member added.');
+  }
+  submitButton.disabled = false;
+});
 document.getElementById('new-group-button').addEventListener('click', () => openGroupForm());
 document.getElementById('new-project-button').addEventListener('click', () => openProjectForm());
 document.getElementById('new-news-button').addEventListener('click', () => openNewsForm());

@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="robots" content="noindex,nofollow" />
-  <title>Admin – Ripple Games</title>
+  <title>Admin – RippleGames</title>
   <link rel="stylesheet" href="/admin/admin.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
     </section>
 
     <section class="admin-card admin-card--small" id="login-view" hidden>
-      <p class="admin-eyebrow">Ripple Games</p>
+      <p class="admin-eyebrow">RippleGames</p>
       <h1>Admin login</h1>
       <form id="login-form">
         <label for="email">Email</label>
@@ -29,9 +29,10 @@
     <section class="admin-card" id="dashboard-view" hidden>
       <header class="admin-header">
         <div>
-          <p class="admin-eyebrow">Ripple Games</p>
-          <h1>Projects</h1>
+          <p class="admin-eyebrow">RippleGames</p>
+          <h1>Admin</h1>
           <p class="admin-user" id="admin-user"></p>
+          <span class="status-badge" id="admin-role"></span>
         </div>
         <div class="header-actions">
           <a class="button button-secondary" href="/">Public website</a>
@@ -40,6 +41,14 @@
       </header>
 
       <p class="admin-message" id="dashboard-message" role="status" hidden></p>
+
+      <nav class="admin-tabs" aria-label="Admin sections">
+        <button type="button" class="admin-tab" data-admin-tab="content" aria-selected="true">Content</button>
+        <button type="button" class="admin-tab button-secondary" data-admin-tab="website" aria-selected="false">Website Content</button>
+        <button type="button" class="admin-tab button-secondary" data-admin-tab="team" aria-selected="false" hidden>Team</button>
+      </nav>
+
+      <div data-admin-panel="content">
 
       <div class="primary-actions">
         <button id="new-group-button" type="button">+ New Project Group</button>
@@ -138,6 +147,46 @@
           <div id="tag-list"></div>
         </div>
       </details>
+      </div>
+
+      <section class="admin-panel-placeholder" data-admin-panel="website" hidden>
+        <h2>Website Content</h2>
+        <p>Page text editing will be added in the next implementation steps.</p>
+      </section>
+
+      <section data-admin-panel="team" hidden>
+        <div class="content-panel">
+          <div class="section-heading section-heading--static">
+            <div>
+              <h2>Team access</h2>
+              <p>Grant CMS access after creating the teammate in Supabase Authentication.</p>
+              <p>Editors save drafts. Publishers can publish and delete content. Owners can also manage team access.</p>
+            </div>
+          </div>
+          <form class="team-add-form" id="team-add-form">
+            <div class="field">
+              <label for="team-email">Email</label>
+              <input id="team-email" name="email" type="email" required />
+            </div>
+            <div class="field">
+              <label for="team-role">Role</label>
+              <select id="team-role" name="role">
+                <option value="editor">Editor</option>
+                <option value="publisher">Publisher</option>
+                <option value="owner">Owner</option>
+              </select>
+            </div>
+            <button type="submit">Grant access</button>
+          </form>
+          <p class="admin-message" id="team-message" role="status" hidden></p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Email</th><th>Role</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+              <tbody id="team-list"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </section>
 
     <section class="admin-card admin-card--form" id="group-form-view" hidden>
@@ -472,7 +521,7 @@
 
     <section class="admin-card admin-card--small" id="unauthorized-view" hidden>
       <h1>Access denied</h1>
-      <p>Your account is authenticated but is not listed as a Ripple Games administrator.</p>
+      <p>Your account is authenticated but is not listed as a RippleGames administrator.</p>
       <button class="button-secondary" data-logout type="button">Logout</button>
     </section>
 
