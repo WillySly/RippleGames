@@ -190,6 +190,7 @@ const state = {
   websitePages: [],
   websiteSections: [],
   websiteLocalizations: [],
+  websiteAuthors: [],
   currentWebsitePageId: savedWebsiteSelection.pageId || '',
   currentWebsiteSectionId: savedWebsiteSelection.sectionId || '',
   currentWebsiteLocale: ['en', 'ka'].includes(savedWebsiteSelection.locale) ? savedWebsiteSelection.locale : 'en',
@@ -851,6 +852,12 @@ function currentWebsiteLocalization() {
     && localization.locale === state.currentWebsiteLocale) || null;
 }
 
+function currentWebsiteAuthors() {
+  return state.websiteAuthors.find((authors) =>
+    authors.section_id === state.currentWebsiteSectionId
+    && authors.locale === state.currentWebsiteLocale) || null;
+}
+
 function websiteLocalDraftKey() {
   return [WEBSITE_DRAFT_PREFIX, state.authorizedUserId, state.currentWebsiteSectionId, state.currentWebsiteLocale].join(':');
 }
@@ -880,6 +887,11 @@ function websiteContentMatches(left = {}, right = {}, fields = []) {
 function formatAdminTimestamp(value) {
   if (!value) return 'Never';
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+}
+
+function formatWebsiteActivity(value, email) {
+  if (!value) return 'Never';
+  return `${formatAdminTimestamp(value)} by ${email || 'Imported/system'}`;
 }
 
 function captureWebsiteContent() {
@@ -961,6 +973,7 @@ function renderWebsiteEditor() {
   rememberWebsiteSelection();
 
   const localization = currentWebsiteLocalization();
+  const authors = currentWebsiteAuthors();
   const localDraft = readWebsiteLocalDraft();
   const content = localDraft || localization?.draft_content || {};
   const fields = Array.isArray(section.field_definitions) ? section.field_definitions : [];
@@ -979,7 +992,7 @@ function renderWebsiteEditor() {
   elements.websiteLanguageTabs.querySelectorAll('[data-website-locale]').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.websiteLocale === state.currentWebsiteLocale));
   });
-  elements.websiteTimestamps.textContent = `Draft saved: ${formatAdminTimestamp(localization?.draft_updated_at)} · Published: ${formatAdminTimestamp(localization?.published_at)}`;
+  elements.websiteTimestamps.textContent = `Draft saved: ${formatWebsiteActivity(localization?.draft_updated_at, authors?.updated_by_email)} · Published: ${formatWebsiteActivity(localization?.published_at, authors?.published_by_email)}`;
   elements.websiteDiscardLocal.hidden = !localDraft;
   elements.websitePublish.hidden = !canPublishContent();
   elements.websiteUnpublish.hidden = !canPublishContent() || !published;
@@ -1009,12 +1022,13 @@ function renderWebsiteNavigation() {
 async function loadWebsiteContent(successMessage = '', force = false) {
   if (state.websiteLoaded && !force) return;
   setMessage(elements.websiteMessage, 'Loading website content…');
-  const [pagesResult, sectionsResult, localizationsResult] = await Promise.all([
+  const [pagesResult, sectionsResult, localizationsResult, authorsResult] = await Promise.all([
     supabase.from('website_pages').select('*').eq('is_active', true).order('sort_order').order('page_key'),
     supabase.from('website_sections').select('*').eq('is_active', true).order('sort_order').order('section_key'),
     supabase.from('website_section_localizations').select('*'),
+    supabase.rpc('list_website_content_authors'),
   ]);
-  const error = pagesResult.error || sectionsResult.error || localizationsResult.error;
+  const error = pagesResult.error || sectionsResult.error || localizationsResult.error || authorsResult.error;
   if (error) {
     setMessage(elements.websiteMessage, formatError(error, 'Website content could not be loaded.'), true);
     return;
@@ -1023,6 +1037,7 @@ async function loadWebsiteContent(successMessage = '', force = false) {
   state.websitePages = pagesResult.data || [];
   state.websiteSections = sectionsResult.data || [];
   state.websiteLocalizations = localizationsResult.data || [];
+  state.websiteAuthors = authorsResult.data || [];
   state.websiteLoaded = true;
   if (!state.websitePages.some((page) => page.id === state.currentWebsitePageId)) {
     state.currentWebsitePageId = state.websitePages[0]?.id || '';
