@@ -17,7 +17,7 @@ window.RippleTranslations = {
       linkedinAlt: 'LinkedIn',
     },
     home: {
-      brandTitle: 'RIPPLE GAMES',
+      brandTitle: 'RIPPLEGAMES',
       heroIntro: 'Hi, we’re RippleGames. And we know a thing or two about making ripples. We create games and interactive experiences around ideas worth exploring.',
       heroInvitation: 'Have something you want people to understand, experience, or engage with? Bring it to us.',
       hook: 'We’ll find the game in it.',
@@ -173,7 +173,7 @@ window.RippleTranslations = {
       linkedinAlt: 'LinkedIn',
     },
     home: {
-      brandTitle: 'RIPPLE GAMES',
+      brandTitle: 'RIPPLEGAMES',
       heroIntro: 'გამარჯობა, ჩვენ RippleGames ვართ. და ტალღების აგორებაზე ერთი-ორი რამ ნამდვილად ვიცით. ვქმნით თამაშებსა და ინტერაქტიულ გამოცდილებებს იდეების გარშემო, რომელთა გამოკვლევაც ღირს.',
       heroInvitation: 'გაქვთ რამე, რაც გინდათ, ადამიანებმა გაიგონ, გამოსცადონ ან მასში ჩაერთონ? მოგვიტანეთ.',
       hook: 'ჩვენ მასში დამალულ თამაშს ვიპოვით.',

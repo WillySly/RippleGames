@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Ripple Games** is a static website serving as a game studio portfolio and WebGL game platform. It showcases socially conscious indie games, currently featuring **CHOMPO-CALYPSE** — an e-waste education game built with Unity for UNDP Georgia Accelerator Lab.
+**RippleGames** is a static website serving as a game studio portfolio and WebGL game platform. It showcases socially conscious indie games, currently featuring **CHOMPO-CALYPSE** — an e-waste education game built with Unity for UNDP Georgia Accelerator Lab.
 
 There is no build system, no package manager, and no backend. The site is deployed as a static site (Netlify, based on `_headers`).
 

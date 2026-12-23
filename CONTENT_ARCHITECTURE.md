@@ -1,4 +1,4 @@
-# Ripple Games content architecture
+# RippleGames content architecture
 
 This document defines the public content model and URL structure that the future content system and admin panel should implement. The current site remains static while these routes are introduced incrementally.
 

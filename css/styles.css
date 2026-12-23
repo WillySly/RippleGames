@@ -58,6 +58,13 @@ html:lang(ka) .search-title {
 html:lang(ka) .what-we-do-teaser__inner p {
   white-space: normal;
 }
+
+html:lang(ka) .btn {
+  font-family: 'FiraGo-Heavy', FiraGo, sans-serif;
+  font-weight: normal;
+  letter-spacing: 0;
+  text-transform: none;
+}
 .logo{height:36px} .logo--sm{height:28px}
 .container-left-pad{
   padding-left: max(var(--gutter), calc((100vw - var(--content-max))/2 + var(--gutter)));
