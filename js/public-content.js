@@ -954,6 +954,9 @@ async function renderPage(page, config, cachedData = null) {
 }
 
 async function initialize() {
+  if (new URLSearchParams(window.location.search).get('cms-preview') === '1') {
+    await window.RippleWebsiteContentReady;
+  }
   const page = document.body.dataset.contentPage;
   const container = document.querySelector('[data-content-root]');
   const cacheKey = pageCacheKey(page);

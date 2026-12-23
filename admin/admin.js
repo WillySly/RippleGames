@@ -12,6 +12,7 @@ const ACTIVE_DRAFT_KEY = 'ripplegames-admin-active-draft';
 const ACTIVE_ADMIN_TAB_KEY = 'ripplegames-admin-active-tab';
 const WEBSITE_DRAFT_PREFIX = 'ripplegames-website-draft';
 const WEBSITE_SELECTION_KEY = 'ripplegames-website-selection';
+const WEBSITE_PREVIEW_SESSION_KEY = 'ripplegames-cms-preview-session';
 let savedWebsiteSelection = {};
 try {
   savedWebsiteSelection = JSON.parse(window.localStorage.getItem(WEBSITE_SELECTION_KEY)) || {};
@@ -59,9 +60,18 @@ const elements = {
   websiteSaveDraft: document.getElementById('website-save-draft'),
   websitePublish: document.getElementById('website-publish'),
   websiteUnpublish: document.getElementById('website-unpublish'),
+  websitePreview: document.getElementById('website-preview'),
+  websiteHistory: document.getElementById('website-history'),
   websiteDiscardLocal: document.getElementById('website-discard-local'),
   websitePublishConfirm: document.getElementById('website-publish-confirm'),
+  websiteConfirmTitle: document.getElementById('website-confirm-title'),
   websitePublishConfirmMessage: document.getElementById('website-publish-confirm-message'),
+  websiteHistoryDialog: document.getElementById('website-history-dialog'),
+  websiteHistoryContext: document.getElementById('website-history-context'),
+  websiteHistoryClose: document.getElementById('website-history-close'),
+  websiteHistoryMessage: document.getElementById('website-history-message'),
+  websiteHistoryList: document.getElementById('website-history-list'),
+  websiteHistoryPreview: document.getElementById('website-history-preview'),
   groupList: document.getElementById('group-list'),
   groupCount: document.getElementById('group-count'),
   projectList: document.getElementById('project-list'),
@@ -1038,8 +1048,9 @@ function validateWebsiteContent(content) {
   });
 }
 
-function confirmWebsitePublish(section) {
-  elements.websitePublishConfirmMessage.textContent = `Publish the ${state.currentWebsiteLocale.toUpperCase()} changes to “${section.label}”?`;
+function confirmAdminAction(title, message) {
+  elements.websiteConfirmTitle.textContent = title;
+  elements.websitePublishConfirmMessage.textContent = message;
   elements.websitePublishConfirm.returnValue = '';
   elements.websitePublishConfirm.showModal();
   return new Promise((resolve) => {
@@ -1055,7 +1066,10 @@ async function saveWebsiteContent({ publish = false } = {}) {
   const content = captureWebsiteContent();
   if (publish) {
     validateWebsiteContent(content);
-    if (!await confirmWebsitePublish(section)) return;
+    if (!await confirmAdminAction(
+      'Publish changes?',
+      `Publish the ${state.currentWebsiteLocale.toUpperCase()} changes to “${section.label}”?`,
+    )) return;
   }
   const buttons = elements.websiteForm.querySelectorAll('button');
   buttons.forEach((button) => { button.disabled = true; });
@@ -1087,7 +1101,10 @@ async function saveWebsiteContent({ publish = false } = {}) {
 
 async function unpublishWebsiteContent() {
   const section = currentWebsiteSection();
-  if (!section || !window.confirm(`Unpublish the ${state.currentWebsiteLocale.toUpperCase()} version of “${section.label}”?`)) return;
+  if (!section || !await confirmAdminAction(
+    'Unpublish content?',
+    `Unpublish the ${state.currentWebsiteLocale.toUpperCase()} version of “${section.label}”?`,
+  )) return;
   setMessage(elements.websiteMessage, 'Unpublishing section…');
   const { error } = await supabase.rpc('unpublish_website_section', {
     target_section_id: section.id,
@@ -1099,6 +1116,140 @@ async function unpublishWebsiteContent() {
   }
   state.websiteLoaded = false;
   await loadWebsiteContent('Section unpublished.', true);
+}
+
+function websitePreviewPath(page, locale) {
+  const pagePath = page?.path === '*' ? '/' : page?.path || '/';
+  if (locale !== 'ka') return pagePath;
+  if (pagePath === '/') return '/ka/';
+  return `/ka${pagePath.replace(/\.html$/, '')}`;
+}
+
+async function previewWebsiteContent() {
+  const section = currentWebsiteSection();
+  const page = currentWebsitePage();
+  if (!section || !page) return;
+  const previewWindow = window.open('about:blank', '_blank');
+  if (!previewWindow) {
+    setMessage(elements.websiteMessage, 'Allow pop-ups to open the private draft preview.', true);
+    return;
+  }
+
+  elements.websitePreview.disabled = true;
+  setMessage(elements.websiteMessage, 'Preparing private preview…');
+  try {
+    const content = captureWebsiteContent();
+    const { error: saveError } = await supabase.rpc('save_website_section_draft', {
+      target_section_id: section.id,
+      target_locale: state.currentWebsiteLocale,
+      target_content: content,
+    });
+    if (saveError) throw saveError;
+
+    const { data, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !data.session?.access_token) throw sessionError || new Error('Your Admin session has expired.');
+    const sessionExpiry = Number(data.session.expires_at || 0) * 1000;
+    window.localStorage.setItem(WEBSITE_PREVIEW_SESSION_KEY, JSON.stringify({
+      accessToken: data.session.access_token,
+      expiresAt: Math.min(sessionExpiry || Date.now() + 5 * 60 * 1000, Date.now() + 5 * 60 * 1000),
+    }));
+
+    const previewUrl = new URL(websitePreviewPath(page, state.currentWebsiteLocale), window.location.origin);
+    previewUrl.searchParams.set('cms-preview', '1');
+    previewUrl.searchParams.set('cms-preview-section', section.id);
+    previewWindow.location.replace(previewUrl.href);
+    window.localStorage.removeItem(websiteLocalDraftKey());
+    state.websiteLoaded = false;
+    await loadWebsiteContent('Draft saved and private preview opened.', true);
+  } catch (error) {
+    previewWindow.close();
+    setMessage(elements.websiteMessage, formatError(error, 'Draft preview could not be opened.'), true);
+  } finally {
+    elements.websitePreview.disabled = false;
+  }
+}
+
+function renderWebsiteRevisionPreview(revision) {
+  const section = currentWebsiteSection();
+  const fields = section?.field_definitions || [];
+  const heading = document.createElement('h3');
+  heading.textContent = formatAdminTimestamp(revision.published_at);
+  const content = document.createElement('div');
+  fields.forEach((field) => {
+    if (typeof revision.content?.[field.key] !== 'string') return;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'website-history-field';
+    const label = document.createElement('h4');
+    label.textContent = field.label;
+    const value = document.createElement('p');
+    if (field.type === 'richtext') value.innerHTML = sanitizeRichText(revision.content[field.key]);
+    else value.textContent = revision.content[field.key];
+    wrapper.append(label, value);
+    content.append(wrapper);
+  });
+  elements.websiteHistoryPreview.replaceChildren(heading, content);
+}
+
+async function restoreWebsiteRevision(revision) {
+  if (!await confirmAdminAction(
+    'Restore revision?',
+    'Restore this revision into the current Draft? The public website will not change until it is published.',
+  )) return;
+  setMessage(elements.websiteHistoryMessage, 'Restoring revision…');
+  const { error } = await supabase.rpc('restore_website_section_revision_to_draft', {
+    target_revision_id: revision.id,
+  });
+  if (error) {
+    setMessage(elements.websiteHistoryMessage, formatError(error, 'Revision could not be restored.'), true);
+    return;
+  }
+  window.localStorage.removeItem(websiteLocalDraftKey());
+  elements.websiteHistoryDialog.close();
+  state.websiteLoaded = false;
+  await loadWebsiteContent('Revision restored to Draft. Review it before publishing.', true);
+}
+
+function renderWebsiteHistory(revisions) {
+  elements.websiteHistoryList.replaceChildren();
+  elements.websiteHistoryPreview.innerHTML = '<p>Select a revision to view its contents.</p>';
+  if (!revisions.length) {
+    elements.websiteHistoryList.append(createEmptyRow('No published revisions yet.'));
+    return;
+  }
+  revisions.forEach((revision) => {
+    const row = document.createElement('article');
+    row.className = 'website-history-row';
+    const title = document.createElement('strong');
+    title.textContent = formatAdminTimestamp(revision.published_at);
+    const author = document.createElement('p');
+    author.textContent = revision.published_by_email || 'Imported or unavailable publisher';
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+    actions.append(
+      createButton('View', 'button-secondary button-small', () => renderWebsiteRevisionPreview(revision)),
+      createButton('Restore to Draft', 'button-secondary button-small', () => restoreWebsiteRevision(revision)),
+    );
+    row.append(title, author, actions);
+    elements.websiteHistoryList.append(row);
+  });
+}
+
+async function openWebsiteHistory() {
+  const section = currentWebsiteSection();
+  if (!section) return;
+  elements.websiteHistoryContext.textContent = `${currentWebsitePage()?.label || ''} · ${section.label} · ${state.currentWebsiteLocale.toUpperCase()}`;
+  elements.websiteHistoryDialog.showModal();
+  setMessage(elements.websiteHistoryMessage, 'Loading revision history…');
+  const { data, error } = await supabase.rpc('list_website_section_revisions', {
+    target_section_id: section.id,
+    target_locale: state.currentWebsiteLocale,
+  });
+  if (error) {
+    setMessage(elements.websiteHistoryMessage, formatError(error, 'Revision history could not be loaded.'), true);
+    return;
+  }
+  renderWebsiteHistory(data || []);
+  setMessage(elements.websiteHistoryMessage);
 }
 
 function renderGroups() {
@@ -2585,6 +2736,9 @@ elements.websiteForm.addEventListener('submit', (event) => {
 });
 elements.websitePublish.addEventListener('click', () => saveWebsiteContent({ publish: true }));
 elements.websiteUnpublish.addEventListener('click', unpublishWebsiteContent);
+elements.websitePreview.addEventListener('click', previewWebsiteContent);
+elements.websiteHistory.addEventListener('click', openWebsiteHistory);
+elements.websiteHistoryClose.addEventListener('click', () => elements.websiteHistoryDialog.close());
 elements.websiteDiscardLocal.addEventListener('click', () => {
   if (!window.confirm('Discard the unsaved changes for this language and section?')) return;
   window.localStorage.removeItem(websiteLocalDraftKey());

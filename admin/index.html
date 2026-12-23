@@ -186,8 +186,10 @@
               <p class="field-help" id="website-content-timestamps"></p>
               <div class="form-actions">
                 <button type="submit" id="website-save-draft">Save Draft</button>
+                <button class="button-secondary" type="button" id="website-preview">Preview Draft</button>
                 <button type="button" id="website-publish">Publish</button>
                 <button class="button-secondary" type="button" id="website-unpublish">Unpublish</button>
+                <button class="button-secondary" type="button" id="website-history">History</button>
                 <button class="button-secondary" type="button" id="website-discard-local">Discard unsaved changes</button>
               </div>
             </form>
@@ -232,13 +234,32 @@
 
     <dialog class="admin-confirm-dialog" id="website-publish-confirm">
       <form method="dialog">
-        <h2>Publish changes?</h2>
+        <h2 id="website-confirm-title">Confirm action</h2>
         <p id="website-publish-confirm-message"></p>
         <div class="form-actions admin-confirm-dialog__actions">
           <button type="submit" value="confirm">Yes</button>
           <button class="button-secondary" type="submit" value="cancel">No</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog class="admin-history-dialog" id="website-history-dialog">
+      <div class="admin-history-dialog__inner">
+        <div class="website-editor-header">
+          <div>
+            <p class="admin-eyebrow" id="website-history-context"></p>
+            <h2>Revision History</h2>
+          </div>
+          <button class="button-secondary button-small" id="website-history-close" type="button">Close</button>
+        </div>
+        <p class="admin-message" id="website-history-message" role="status" hidden></p>
+        <div class="admin-history-layout">
+          <div id="website-history-list"></div>
+          <div class="website-history-preview" id="website-history-preview">
+            <p>Select a revision to view its contents.</p>
+          </div>
+        </div>
+      </div>
     </dialog>
 
     <section class="admin-card admin-card--form" id="group-form-view" hidden>

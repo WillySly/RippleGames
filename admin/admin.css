@@ -80,6 +80,18 @@ h3 { margin-bottom: 5px; font-size: 1rem; }
 .admin-confirm-dialog form { padding: 28px; }
 .admin-confirm-dialog p { color: #555; }
 .admin-confirm-dialog__actions { justify-content: flex-end; }
+.admin-history-dialog { width: min(94vw, 920px); max-height: 88vh; padding: 0; border: 0; border-radius: 10px; box-shadow: 0 20px 65px rgba(0, 0, 0, 0.3); }
+.admin-history-dialog::backdrop { background: rgba(0, 0, 0, 0.52); }
+.admin-history-dialog__inner { padding: 28px; }
+.admin-history-layout { display: grid; grid-template-columns: minmax(250px, 0.8fr) minmax(0, 1.2fr); gap: 24px; }
+.website-history-row { padding: 14px 0; border-top: 1px solid #ddd; }
+.website-history-row:first-child { border-top: 0; }
+.website-history-row p { margin-bottom: 9px; color: #666; font-size: 0.88rem; }
+.website-history-preview { min-height: 220px; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background: #fafafa; }
+.website-history-preview h3 { margin-bottom: 18px; }
+.website-history-field { margin-bottom: 18px; }
+.website-history-field h4 { margin: 0 0 5px; }
+.website-history-field p { margin-bottom: 0; white-space: pre-wrap; }
 .primary-actions { margin: 12px 0 34px; padding-bottom: 28px; border-bottom: 1px solid #ddd; }
 form { display: grid; gap: 10px; }
 label { margin-top: 8px; font-weight: 650; }
@@ -196,6 +208,7 @@ legend { padding: 0 8px; font-size: 1.15rem; font-weight: 750; }
   .form-header > button { width: 100%; margin-bottom: 15px; }
   .field-grid { grid-template-columns: 1fr; }
   .website-content-layout { grid-template-columns: 1fr; }
+  .admin-history-layout { grid-template-columns: 1fr; }
   .group-row { display: block; }
   .row-actions { margin-top: 12px; }
   th:nth-child(2), td:nth-child(2) { display: none; }
